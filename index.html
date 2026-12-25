@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Classy Remote Patch — تحكم كامل من الموبايل</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #121a30;
+      --card-2: #182340;
+      --text: #eef2ff;
+      --muted: #9fb0d6;
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #6366f1;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --info: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .wrap { max-width: 680px; margin: 0 auto; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .title { font-weight: 700; font-size: 16px; }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--muted);
+    }
+    .badge.ok { color: #86efac; border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.12); }
+    .badge.err { color: #fca5a5; border-color: rgba(239,68,68,.45); background: rgba(239,68,68,.12); }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      color: var(--text);
+      background: var(--card-2);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:active { transform: scale(0.98); }
+    .btn-primary { background: var(--accent); border-color: transparent; }
+    .btn-green { background: var(--accent-2); color: #06210f; border-color: transparent; }
+    .btn-warn { background: var(--warn); color: #241500; border-color: transparent; }
+    .btn-danger { background: var(--danger); border-color: transparent; }
+    .btn-info { background: var(--info); border-color: transparent; }
+    .collapse-body.collapsed { display: none; }
+    .note { color: var(--muted); font-size: 13px; line-height: 1.6; }
+    pre {
+      background: #070b16;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      overflow: auto;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #dbeafe;
+      direction: ltr;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- 1) لوحة التحكم في عناصر الشاشة من الموبايل -->
+    <section class="panel" id="remoteStagePanel">
+      <div class="panel-head">
+        <div class="title">🎛️ تحكم شاشة العرض من الموبايل</div>
+        <span id="rmConnBadge" class="badge err">غير متصل</span>
+      </div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <button class="btn-info" onclick="sendRemoteStage('STAGE_PDF')">📄 العودة للـ PDF</button>
+        <button class="btn-primary" onclick="sendRemoteStage('STAGE_MYSTERY')">🕵️ الطالب الخفي</button>
+        <button class="btn-warn" onclick="sendRemoteStage('STAGE_GAME')">🚌 لعبة تصادم الباصات</button>
+        <button class="btn-green" onclick="sendRemoteStage('STAGE_SURPRISE')">⚡ السؤال الخاطف</button>
+      </div>
+      <div class="grid-2">
+        <button onclick="sendRemoteStage('STAGE_PUZZLE')">🧩 الصورة المقطعة</button>
+        <button class="btn-danger" onclick="sendRemoteStage('STAGE_HIDE_ALL')">🙈 إخفاء الكل</button>
+      </div>
+    </section>
+
+    <!-- 2) كارت ضربات الجزاء القابل للطي -->
+    <section class="panel" id="remotePenaltyCard">
+      <div class="panel-head">
+        <div class="title">⚽ تحكم ضربات الجزاء (سري)</div>
+        <button type="button" id="togglePenaltyBtn" onclick="togglePenaltyCard()">طي / إخفاء الكارت</button>
+      </div>
+      <div id="penaltyCardBody" class="collapse-body">
+        <div class="grid-2" style="margin-bottom:8px;">
+          <button class="btn-primary" onclick="sendRemoteCmd('PENALTY_SHOW')">👁️ إظهار على الشاشة</button>
+          <button onclick="sendRemoteCmd('PENALTY_HIDE')">🙈 إخفاء (للأسئلة)</button>
+        </div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <button class="btn-green" onclick="sendRemoteCmd('PENALTY_GOAL')">⚽ جول (صح)</button>
+          <button class="btn-danger" onclick="sendRemoteCmd('PENALTY_MISS')">❌ خطأ عشوائي</button>
+        </div>
+        <button class="btn-warn" style="width:100%;" onclick="sendRemoteCmd('PENALTY_SWAP')">🔄 تبديل الفريق</button>
+      </div>
+    </section>
+
+    <!-- 3) كود الدمج في index.html -->
+    <section class="panel">
+      <div class="panel-head">
+        <div class="title">📋 كود الدمج في handleRemoteCommand و PeerJS</div>
+        <button type="button" onclick="copySnippet()">نسخ الكود</button>
+      </div>
+      <p class="note">
+        أضف الدوال التالية داخل <code>index.html</code> واربط أحداث PeerJS (<code>open</code>, <code>close</code>, <code>error</code>, <code>disconnected</code>) بدالة <code>setRemoteStatus(isConnected)</code>.
+      </p>
+      <pre id="integrationSnippet">function setRemoteStatus(connected) {
+  const statusEl = document.getElementById('rmConnStatus');
+  const badgeEl = document.getElementById('rmConnBadge');
+  if (statusEl) {
+    statusEl.textContent = connected ? 'متصل' : 'غير متصل';
+    statusEl.style.color = connected ? '#22c55e' : '#ef4444';
+  }
+  if (badgeEl) {
+    badgeEl.textContent = connected ? 'متصل' : 'غير متصل';
+    badgeEl.className = 'badge ' + (connected ? 'ok' : 'err');
+  }
+}
+
+function togglePenaltyCard(forceCollapsed) {
+  const body = document.getElementById('penaltyCardBody');
+  if (!body) return;
+  const next = typeof forceCollapsed === 'boolean'
+    ? forceCollapsed
+    : !body.classList.contains('collapsed');
+  body.classList.toggle('collapsed', next);
+  try { localStorage.setItem('classy_remote_penalty_collapsed', next ? '1' : '0'); } catch (_) {}
+}
+
+function sendRemoteStage(cmd) {
+  sendRemoteCmd(cmd);
+}
+
+function handleRemoteCommand(msg) {
+  const cmd = typeof msg === 'string' ? msg : (msg && msg.cmd);
+  switch (cmd) {
+    case 'STAGE_PDF':
+      if (typeof showPdfStage === 'function') showPdfStage();
+      break;
+    case 'STAGE_MYSTERY':
+      if (typeof openMysteryStudent === 'function') openMysteryStudent();
+      break;
+    case 'STAGE_GAME':
+      if (typeof openBusCrashGame === 'function') openBusCrashGame();
+      break;
+    case 'STAGE_SURPRISE':
+      if (typeof openSurpriseQuestion === 'function') openSurpriseQuestion();
+      break;
+    case 'STAGE_PUZZLE':
+      if (typeof togglePuzzleFloat === 'function') togglePuzzleFloat(true);
+      break;
+    case 'STAGE_HIDE_ALL':
+      if (typeof hideAllStageOverlays === 'function') hideAllStageOverlays();
+      break;
+    case 'PENALTY_SHOW':
+      if (typeof setPenaltyVisible === 'function') setPenaltyVisible(true);
+      break;
+    case 'PENALTY_HIDE':
+      if (typeof setPenaltyVisible === 'function') setPenaltyVisible(false);
+      break;
+    case 'PENALTY_GOAL':
+      if (typeof penaltyGoal === 'function') penaltyGoal();
+      break;
+    case 'PENALTY_MISS':
+      if (typeof penaltyMiss === 'function') penaltyMiss();
+      break;
+    case 'PENALTY_SWAP':
+      if (typeof penaltySwapTeam === 'function') penaltySwapTeam();
+      break;
+  }
+}</pre>
+    </section>
+  </div>
+
+  <script>
+    function sendRemoteCmd(cmd) {
+      if (typeof window.sendClassyRemotePayload === 'function') {
+        window.sendClassyRemotePayload({ cmd });
+      } else {
+        console.log('Remote CMD:', cmd);
+      }
+    }
+    function sendRemoteStage(cmd) {
+      sendRemoteCmd(cmd);
+    }
+    function togglePenaltyCard(forceCollapsed) {
+      const body = document.getElementById('penaltyCardBody');
+      if (!body) return;
+      const next = typeof forceCollapsed === 'boolean'
+        ? forceCollapsed
+        : !body.classList.contains('collapsed');
+      body.classList.toggle('collapsed', next);
+      try { localStorage.setItem('classy_remote_penalty_collapsed', next ? '1' : '0'); } catch (_) {}
+    }
+    function copySnippet() {
+      const txt = document.getElementById('integrationSnippet').innerText;
+      navigator.clipboard?.writeText(txt);
+    }
+    (function restorePenaltyState() {
+      try {
+        if (localStorage.getItem('classy_remote_penalty_collapsed') === '1') {
+          togglePenaltyCard(true);
+        }
+      } catch (_) {}
+    })();
+  </script>
+</body>
+</html>
