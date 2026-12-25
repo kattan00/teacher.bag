@@ -1,0 +1,2599 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>عرض الحصة وشريط المشاركات</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Tahoma, Arial, sans-serif; background: #0f172a; color: #f8fafc; height: 100vh; display: flex; overflow: hidden; }
+    .stage { flex: 1; display: flex; flex-direction: column; background: #1e293b; min-width: 0; }
+    .stage-bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #0f172a; border-bottom: 1px solid #334155; flex-wrap: wrap; }
+    .stage-bar label, .stage-bar button { font-size: 13px; }
+    .stage-bar button { padding: 6px 10px; border-radius: 6px; border: 0; background: #2563eb; color: #fff; cursor: pointer; font-weight: bold; }
+    iframe.deck { flex: 1; width: 100%; border: 0; background: #0f172a; }
+    .empty-deck { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #cbd5e1; line-height: 1.8; }
+
+    .sidebar { width: 345px; max-width: 48vw; background: #f8fafc; color: #0f172a; display: flex; flex-direction: column; border-right: 3px solid #2563eb; transition: width .2s, min-width .2s; overflow-y: auto; }
+    .sidebar.collapsed { width: 0; min-width: 0; overflow: hidden; border: 0; }
+    .sb-head { padding: 10px; background: #eff6ff; border-bottom: 1px solid #cbd5e1; display: flex; flex-direction: column; gap: 8px; }
+    .sb-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    select, input[type="number"] { padding: 5px 7px; border-radius: 6px; border: 1px solid #94a3b8; font-size: 13px; background: #fff; }
+    .sb-btn { padding: 6px 9px; border-radius: 6px; border: 0; background: #2563eb; color: #fff; font-size: 12px; font-weight: bold; cursor: pointer; }
+    .sb-btn.sec { background: #475569; }
+    .sb-btn.teal { background: #0f766e; }
+    .sb-btn.warn { background: #dc2626; }
+    .sb-btn.indigo { background: #4338ca; }
+    .sb-btn.green { background: #16a34a; }
+
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .mode-btn {
+      padding: 7px 6px; border-radius: 8px; border: 2px solid #cbd5e1; background: #fff;
+      color: #334155; font-size: 12px; font-weight: bold; cursor: pointer; transition: .15s;
+    }
+    .mode-btn.active-correct { background: #dcfce7; border-color: #16a34a; color: #166534; }
+    .mode-btn.active-part { background: #fef3c7; border-color: #d97706; color: #92400e; }
+
+    .grid { padding: 10px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-content: start; }
+    .pill {
+      position: relative;
+      border: 2px solid #2563eb; background: #fff; color: #0f172a; border-radius: 12px;
+      padding: 13px 4px 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; min-height: 70px;
+    }
+    .pill.hit { background: #dbeafe; border-color: #1d4ed8; }
+    .pill.done { background: #dcfce7; border-color: #16a34a; }
+    .pill.done .c { background: #15803d; }
+    .pill.neg { background: #fee2e2; border-color: #dc2626; }
+    .pill.neg .c { background: #dc2626; }
+    .pill.last { outline: 3px solid #f59e0b; }
+    .pill .n { position: absolute; top: 3px; right: 5px; font-size: 10px; color: #64748b; font-weight: bold; }
+    .pill .k-badge {
+      position: absolute; top: 2px; left: 4px; font-size: 9px; font-weight: bold;
+      background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; border-radius: 999px; padding: 0 4px;
+    }
+    .pill .name {
+      font-size: 13px; font-weight: bold; line-height: 1.25; text-align: center;
+      max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .pill .c { font-size: 11px; background: #2563eb; color: #fff; border-radius: 999px; padding: 1px 7px; margin-top: 4px; font-weight: bold; direction: ltr; }
+
+    .king-box {
+      margin: 4px 10px 10px; padding: 10px; border-radius: 14px;
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      border: 2px solid #f59e0b; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .king-crown { width: 42px; height: 28px; display: block; }
+    .king-btn {
+      width: 100%; padding: 7px 10px; border-radius: 10px; border: 0;
+      background: #d97706; color: #fff; font-size: 13px; font-weight: bold;
+      cursor: pointer; letter-spacing: .3px; transition: .15s;
+    }
+    .king-btn:hover { background: #b45309; }
+    .king-actions { width: 100%; display: flex; gap: 6px; justify-content: space-between; }
+    .king-mini {
+      flex: 1; padding: 4px 6px; border-radius: 8px; border: 1px solid #d97706;
+      background: #fff; color: #92400e; font-size: 11px; font-weight: bold; cursor: pointer;
+    }
+    .king-field {
+      width: 100%; min-height: 54px; padding: 8px 10px; border-radius: 10px;
+      border: 1.5px dashed #d97706; background: #fff; color: #0f172a;
+      font-family: Tahoma, Arial, sans-serif; font-size: 13px; font-weight: bold;
+      line-height: 1.5; text-align: center; resize: vertical;
+    }
+    .king-score { font-size: 11px; color: #92400e; font-weight: bold; min-height: 16px; text-align: center; }
+    .sb-foot { margin-top: auto; padding: 8px 10px; font-size: 11px; color: #475569; background: #f1f5f9; border-top: 1px solid #cbd5e1; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
+      display: none; align-items: center; justify-content: center; z-index: 9999; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: min(460px, 100%); background: #fff; color: #0f172a; border-radius: 12px;
+      padding: 16px; box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35); display: flex; flex-direction: column; gap: 10px;
+    }
+    .modal-card h3 { margin: 0; font-size: 16px; }
+    .modal-hint { margin: 0; font-size: 12px; color: #475569; line-height: 1.6; }
+    .modal-card textarea {
+      width: 100%; min-height: 240px; padding: 10px; border-radius: 8px;
+      border: 1px solid #94a3b8; font-family: Tahoma, Arial, sans-serif; font-size: 13px; resize: vertical;
+    }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+    .cert-preview-wrap { width: 100%; border-radius: 12px; overflow: hidden; border: 2px solid #e2e8f0; background: #0f172a; display: flex; justify-content: center; align-items: center; }
+    .cert-preview-wrap canvas { width: 100%; height: auto; display: block; }
+    .cert-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .cert-controls input { padding: 7px 10px; border-radius: 8px; border: 1px solid #94a3b8; font-family: Tahoma, Arial, sans-serif; font-size: 13px; }
+
+    .stage-bar .game-toggle-btn { background: #0d9488; }
+    .stage-bar .pdf-toggle-btn { background: #334155; }
+    #gameStage {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 65%, #f0f9ff 100%);
+      color: #0f172a;
+      overflow-y: auto;
+      padding: 12px;
+    }
+    #busLessonSelectScreen,
+    #busGameContainer {
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+    }
+    #gameStage #busGameContainer {
+      background: rgba(255,255,255,0.65);
+      border-radius: 16px;
+      border: 2px solid #93c5fd;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+    #busLessonButtons button {
+      padding: 11px 18px;
+      font-size: 0.98rem;
+      font-weight: bold;
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      cursor: pointer;
+      transition: transform .12s ease, opacity .12s ease;
+    }
+    #busLessonButtons button:hover { transform: translateY(-2px); opacity: 0.95; }
+    .lesson-group-title {
+      width: 100%;
+      text-align: center;
+      font-size: 0.9rem;
+      font-weight: bold;
+      color: #334155;
+      margin: 10px 0 4px;
+    }
+    #gameStage .bg-header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; padding: 10px 16px; background: rgba(255, 255, 255, 0.95);
+      border-bottom: 1px solid #cbd5e1; font-weight: 700;
+    }
+    #gameStage .team-badge { padding: 5px 14px; border-radius: 999px; color: #fff; font-size: 13px; }
+    #gameStage .team-boys { background: #2563eb; }
+    #gameStage .team-girls { background: #db2777; }
+    #gameStage .header-center { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    #gameStage .bg-status { color: #0f172a; font-size: 14px; }
+    #gameStage .q-counter { background: #0f172a; color: #fff; padding: 4px 12px; border-radius: 999px; font-size: 12px; }
+    #gameStage .timer-badge {
+      background: #0d9488; color: #fff; padding: 4px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; min-width: 78px; text-align: center;
+    }
+    #gameStage .timer-badge.warning { background: #f59e0b; }
+    #gameStage .timer-badge.danger { background: #dc2626; }
+    #gameStage .timer-badge.stopped { background: #64748b; }
+    #gameStage .sound-toggle {
+      background: #f1f5f9; border: 1px solid #cbd5e1; color: #0f172a;
+      border-radius: 8px; padding: 4px 10px; font-size: 12px; cursor: pointer; font-weight: 600;
+    }
+    #gameStage .question-box {
+      background: rgba(255, 255, 255, 0.97); margin: 12px 14px 0; padding: 14px 16px;
+      border-radius: 12px; border: 1px solid #cbd5e1; text-align: center;
+    }
+    #gameStage .question-box.speed-mode { background: #fffbeb; border: 2px solid #f59e0b; }
+    #gameStage .q-category {
+      display: inline-block; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;
+      padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; margin-bottom: 6px;
+    }
+    #gameStage .q-category.speed-cat { background: #fef3c7; color: #b45309; border-color: #f59e0b; }
+    #gameStage .question-text { font-size: 18px; font-weight: 700; color: #0f172a; margin: 0 0 10px; line-height: 1.5;white-space: pre-line; }
+    #gameStage .options-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; max-width: 780px; margin: 0 auto; }
+    @media (max-width: 600px) { #gameStage .options-grid { grid-template-columns: 1fr; } }
+    #gameStage .option-btn {
+      background: #f8fafc; border: 2px solid #cbd5e1; border-radius: 10px; padding: 9px 12px;
+      font-size: 20px; font-weight: 700; color: #0f172a; cursor: pointer; text-align: right;
+      display: flex; align-items: center; gap: 10px; line-height: 1.4;
+    }
+    #gameStage .option-btn:hover:not(:disabled) { background: #eff6ff; border-color: #60a5fa; }
+    #gameStage .option-btn:disabled { cursor: default; }
+    #gameStage .opt-letter {
+      width: 26px; height: 26px; border-radius: 50%; background: #e2e8f0; color: #1e293b;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0;
+    }
+    #gameStage .option-btn.correct { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+    #gameStage .option-btn.correct .opt-letter { background: #16a34a; color: #fff; }
+    #gameStage .option-btn.wrong { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+    #gameStage .option-btn.wrong .opt-letter { background: #dc2626; color: #fff; }
+    #gameStage .speed-answer-box {
+      display: none; margin: 8px auto 0; padding: 8px 14px; max-width: 600px;
+      background: #dcfce7; border: 1px solid #16a34a; color: #14532d; border-radius: 10px; font-size: 15px; font-weight: 700;
+    }
+    #gameStage .speed-hint { display: none; margin: 4px 0 8px; font-size: 13px; color: #92400e; font-weight: 700; }
+    #gameStage .timer-bar-wrap { width: 100%; max-width: 780px; height: 7px; background: #e2e8f0; border-radius: 999px; margin: 10px auto 0; overflow: hidden; }
+    #gameStage .timer-bar { height: 100%; width: 100%; background: #0d9488; transition: width 1s linear, background 0.2s ease; }
+    #gameStage .reveal-row { margin-top: 10px; display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; }
+    #gameStage .btn-reveal { background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 5px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    #gameStage .timeout-note { font-size: 13px; font-weight: 700; color: #dc2626; display: none; }
+    #gameStage .bg-stage { width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 4px 0; }
+    #gameStage .bg-stage svg { width: 100%; height: auto; max-height: 260px; display: block; }
+    #gameStage #busesGroup { transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); transform-box: fill-box; transform-origin: center center; }
+    #gameStage #busGirls, #gameStage #busBoys { transition: transform 0.85s ease-in; transform-box: fill-box; transform-origin: center center; }
+    #gameStage .fall-left { transform: translate(-95px, 195px) rotate(-55deg) !important; }
+    #gameStage .fall-right { transform: translate(95px, 195px) rotate(55deg) !important; }
+    #gameStage .bg-controls {
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center;
+      padding: 12px; background: rgba(255, 255, 255, 0.95); border-top: 1px solid #cbd5e1;
+    }
+    #gameStage .bg-btn { border: none; border-radius: 10px; padding: 10px 14px; font-size: 13px; font-weight: 700; cursor: pointer; color: #fff; }
+    #gameStage .bg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    #gameStage .btn-boys { background: #2563eb; }
+    #gameStage .btn-girls { background: #db2777; }
+    #gameStage .btn-next { background: #0d9488; }
+    #gameStage .btn-speed { background: #f59e0b; color: #0f172a; box-shadow: 0 0 0 2px #fde68a; }
+    #gameStage .btn-shuffle { background: #7c3aed; }
+    #gameStage .btn-reset { background: #475569; }
+
+    .stage-bar .pdf-pick-btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 6px; background: #16a34a; color: #fff; cursor: pointer; font-weight: bold; font-size: 13px; }
+    .stage-bar .mystery-toggle-btn { background: #7c3aed; }
+    #mysteryStage { flex: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px; background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%); color: #f8fafc; }
+    .mystery-title { font-size: 22px; font-weight: bold; color: #fbbf24; margin: 0; }
+    .mystery-class-tag { font-size: 14px; color: #cbd5e1; background: rgba(15, 23, 42, 0.7); border: 1px solid #334155; padding: 4px 14px; border-radius: 999px; }
+    .mystery-card { position: relative; width: 240px; height: 240px; border-radius: 24px; background: linear-gradient(145deg, #1e293b, #0f172a); border: 3px solid #7c3aed; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
+    .mystery-card:hover { transform: translateY(-4px); border-color: #fbbf24; box-shadow: 0 24px 60px rgba(124, 58, 237, 0.35); }
+    .mystery-avatar { width: 112px; height: 112px; border-radius: 50%; background: #334155; border: 3px solid #94a3b8; display: flex; align-items: center; justify-content: center; font-size: 56px; font-weight: bold; color: #f8fafc; }
+    .mystery-name-overlay { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+    .mystery-card:hover .mystery-name-overlay { opacity: 1; }
+    .mystery-student-name { font-size: 24px; font-weight: bold; color: #fde047; line-height: 1.4; word-break: break-word; }
+    .mystery-student-num { margin-top: 6px; font-size: 13px; color: #cbd5e1; }
+    .mystery-idea { max-width: 540px; padding: 12px 18px; border-radius: 14px; background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(251, 191, 36, 0.45); color: #f1f5f9; font-size: 14px; line-height: 1.75; text-align: center; }
+    .mystery-idea strong { color: #fde047; }
+    .mystery-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .mystery-action-btn { padding: 9px 16px; border-radius: 10px; border: 0; background: #2563eb; color: #fff; font-size: 14px; font-weight: bold; cursor: pointer; }
+    .mystery-action-btn.sec { background: #475569; }
+
+    .stage-bar .surprise-toggle-btn { background: #e11d48; }
+    .stage-bar .surprise-toggle-btn.armed { background: #f59e0b; color: #0f172a; animation: pulseArmed 1.6s infinite; }
+    @keyframes pulseArmed { 0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); } 50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); } }
+    #surpriseStage { flex: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px; background: radial-gradient(circle at top, #4c0519 0%, #0f172a 70%); color: #f8fafc; overflow-y: auto; }
+    .surprise-banner { font-size: 28px; font-weight: bold; color: #fde047; text-align: center; margin: 0; }
+    .surprise-sub { font-size: 13px; color: #cbd5e1; background: rgba(15, 23, 42, 0.7); border: 1px solid #475569; padding: 5px 14px; border-radius: 999px; text-align: center; }
+    .surprise-alarm-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; background: rgba(15, 23, 42, 0.8); border: 1px solid #475569; border-radius: 14px; padding: 10px 14px; }
+    .surprise-alarm-bar label { font-size: 13px; color: #e2e8f0; font-weight: bold; }
+    .surprise-alarm-bar select, .surprise-alarm-bar input[type="number"] { background: #1e293b; color: #f8fafc; border: 1px solid #64748b; border-radius: 8px; padding: 5px 8px; font-size: 13px; }
+    .surprise-alarm-status { font-size: 13px; font-weight: bold; color: #fbbf24; min-width: 120px; text-align: center; }
+    .surprise-grid { display: grid; grid-template-columns: repeat(2, minmax(220px, 310px)); gap: 22px; width: 100%; max-width: 660px; justify-content: center; }
+    @media (max-width: 640px) { .surprise-grid { grid-template-columns: 1fr; } }
+    .surprise-card { background: linear-gradient(160deg, #1e293b 0%, #0f172a 100%); border: 3px solid #64748b; border-radius: 20px; padding: 18px 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .surprise-card.asker { border-color: #38bdf8; }
+    .surprise-card.answerer { border-color: #f472b6; }
+    .surprise-role { font-size: 16px; font-weight: bold; padding: 4px 16px; border-radius: 999px; color: #fff; }
+    .surprise-card.asker .surprise-role { background: #0284c7; }
+    .surprise-card.answerer .surprise-role { background: #db2777; }
+    .surprise-name-btn { width: 100%; min-height: 78px; border-radius: 14px; border: 2px dashed #94a3b8; background: rgba(255, 255, 255, 0.06); color: #f8fafc; font-size: 22px; font-weight: bold; cursor: pointer; padding: 12px; text-align: center; }
+    .surprise-name-btn.awarded { background: rgba(22, 163, 74, 0.25); border-color: #22c55e; color: #bbf7d0; }
+    .surprise-name-btn small { display: block; font-size: 12px; font-weight: normal; color: #cbd5e1; margin-top: 4px; }
+    .surprise-timer-wrap { width: 100%; height: 12px; border-radius: 999px; background: #334155; overflow: hidden; }
+    .surprise-timer-bar { width: 100%; height: 100%; background: #22c55e; transition: width 0.2s linear, background 0.2s ease; }
+    .surprise-timer-label { font-size: 13px; font-weight: bold; color: #fde047; min-height: 18px; }
+    .surprise-timer-btn { width: 100%; padding: 9px 12px; border-radius: 10px; border: 0; font-size: 13px; font-weight: bold; cursor: pointer; color: #fff; background: #0d9488; }
+    .surprise-timer-btn.stop { background: #dc2626; }
+    .surprise-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .surprise-act-btn { padding: 9px 16px; border-radius: 10px; border: 0; font-size: 13px; font-weight: bold; cursor: pointer; color: #fff; background: #2563eb; }
+    .surprise-act-btn.warn { background: #e11d48; }
+    .surprise-act-btn.sec { background: #475569; }
+    .surprise-act-btn.amber { background: #d97706; }
+
+    .stage-bar .puzzle-toggle-btn { background: #9333ea; }
+    #puzzleFloat { position: fixed; top: 64px; left: 365px; width: 310px; background: #0f172a; color: #f8fafc; border: 2px solid #a855f7; border-radius: 16px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55); z-index: 9500; display: none; flex-direction: column; overflow: hidden; user-select: none; }
+    #puzzleFloat.open { display: flex; }
+    #puzzleFloat.minimized .pz-body { display: none; }
+    .pz-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; background: #1e1b4b; border-bottom: 1px solid #4c1d95; cursor: move; font-size: 13px; font-weight: bold; color: #f3e8ff; }
+    .pz-head-btns { display: flex; gap: 4px; }
+    .pz-icon-btn { border: 0; border-radius: 6px; padding: 3px 7px; font-size: 12px; font-weight: bold; cursor: pointer; background: #312e81; color: #fff; }
+    .pz-icon-btn.close { background: #dc2626; }
+    .pz-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .pz-controls-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .pz-btn { border: 0; border-radius: 8px; padding: 6px 9px; font-size: 12px; font-weight: bold; cursor: pointer; background: #7c3aed; color: #fff; }
+    .pz-btn.sec { background: #475569; }
+    .pz-btn.green { background: #16a34a; }
+    .pz-btn.amber { background: #d97706; }
+    .pz-board-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 12px; overflow: hidden; border: 2px solid #6d28d9; background: #1e293b; }
+    .pz-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .pz-placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; font-size: 13px; color: #cbd5e1; background: #1e293b; }
+    .pz-tiles { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(3, 1fr); gap: 2px; padding: 2px; background: rgba(15, 23, 42, 0.35); }
+    .pz-tile { border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 6px; background: linear-gradient(145deg, #312e81, #1e1b4b); color: #fde047; font-size: 16px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .pz-tile.revealed { opacity: 0; pointer-events: none; }
+    .pz-award-row { display: flex; gap: 6px; align-items: center; }
+    .pz-award-row select { flex: 1; background: #1e293b; color: #f8fafc; border: 1px solid #64748b; border-radius: 8px; padding: 5px 7px; font-size: 12px; }
+    .pz-status { font-size: 12px; color: #fde047; text-align: center; min-height: 16px; font-weight: bold; }
+    .pz-roster-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; max-height: 340px; overflow-y: auto; padding: 4px; }
+    .pz-roster-item { border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 8px; display: flex; align-items: center; gap: 8px; background: #f8fafc; font-size: 12px; }
+    .pz-roster-thumb { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; background: #e2e8f0; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #475569; }
+    .pz-roster-meta { flex: 1; min-width: 0; }
+    .pz-roster-name { font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pz-roster-actions { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+    .pz-mini-btn { border: 0; border-radius: 6px; padding: 3px 6px; font-size: 11px; font-weight: bold; cursor: pointer; background: #2563eb; color: #fff; }
+    .pz-mini-btn.purple { background: #7c3aed; }
+    .pz-mini-btn.gray { background: #64748b; }
+    .qr-box-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; background: #ffffff; border: 2px solid #cbd5e1; border-radius: 12px; margin: 4px auto; width: fit-content; }
+    .qr-caption { font-size: 12px; color: #334155; font-weight: bold; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    .stage-bar .remote-toggle-btn { background: #0284c7; }
+    .stage-bar .remote-toggle-btn.connected { background: #16a34a; }
+    body.remote-mode { display: block; height: auto; overflow: auto; background: #0f172a; }
+    body.remote-mode .stage, body.remote-mode .sidebar, body.remote-mode #puzzleFloat, body.remote-mode .modal-backdrop { display: none !important; }
+    #remotePad { display: none; padding: 14px; max-width: 560px; margin: 0 auto; color: #f8fafc; }
+    body.remote-mode #remotePad { display: flex; flex-direction: column; gap: 12px; }
+    .rm-card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .rm-title { font-size: 15px; font-weight: bold; color: #fde047; margin: 0; }
+    .rm-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .rm-btn { border: 0; border-radius: 10px; padding: 9px 12px; font-size: 13px; font-weight: bold; color: #fff; background: #2563eb; cursor: pointer; flex: 1; min-width: 110px; }
+    .rm-btn.green { background: #16a34a; }
+    .rm-btn.amber { background: #d97706; color: #0f172a; }
+    .rm-btn.rose { background: #e11d48; }
+    .rm-btn.purple { background: #7c3aed; }
+    .rm-btn.sec { background: #475569; }
+    .rm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-height: 290px; overflow-y: auto; }
+    .rm-stu { border: 1px solid #475569; background: #0f172a; color: #f8fafc; border-radius: 10px; padding: 8px 4px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center; }
+    .rm-stu small { display: block; color: #94a3b8; font-size: 10px; }
+    .rm-status { font-size: 12px; color: #38bdf8; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="stage-bar">
+      <button id="toggleBtn" onclick="toggleSidebar()">إخفاء الشريط</button>
+      <button type="button" id="launchGameBtn" class="game-toggle-btn" onclick="openBusGame()">🚌 لعبة إسقاط الباص</button>
+      <button type="button" id="mysteryBtn" class="mystery-toggle-btn" onclick="openMysteryStage()">🕵️ الطالب الخفي</button>
+      <button type="button" id="surpriseBtn" class="surprise-toggle-btn" onclick="openSurpriseStage()">⚡ السؤال الخاطف</button>
+      <button type="button" id="puzzleBtn" class="puzzle-toggle-btn" onclick="togglePuzzleFloat()">🧩 الصورة المقطعة</button>
+      <button type="button" id="penaltyBtn" class="remote-toggle-btn"
+onclick="togglePenaltyModal(true)">⚽ ضربات الجزاء</button>
+      <button type="button" id="remoteBtn" class="remote-toggle-btn"
+onclick="openRemoteModal()">📱 ريموت الموبايل</button>
+      <button type="button" id="returnPdfBtn" class="pdf-toggle-btn" style="display:none;" onclick="returnToPdfView()">📄 العودة لعرض PDF</button>
+      <label id="pdfLabel" class="pdf-pick-btn" title="اختيار ملف PDF للعرض">
+        ✓ PDF
+        <input type="file" id="pdfInput" accept="application/pdf" style="display:none;" />
+      </label>
+      <span id="lastBadge" style="margin-right:auto;font-size:13px;color:#fbbf24;"></span>
+    </div>
+
+    <div id="emptyDeck" class="empty-deck">
+      اختر ملف <strong>PDF</strong> للعرض من الأعلى ليظهر بجانب شريط الدرجات،<br />
+      أو أبقِ PowerPoint مفتوحاً في نافذة مستقلة واستخدم الشريط الجانبي فقط.
+    </div>
+    <iframe id="deckFrame" class="deck" style="display:none;"></iframe>
+
+    <div id="gameStage" dir="rtl">
+      <!-- شاشة اختيار الدرس قبل ظهور الباصات والأسئلة -->
+      <div id="busLessonSelectScreen" style="text-align:center; padding:30px 18px; background:#f8fafc; border:2px solid #cbd5e1; border-radius:14px; margin:12px auto;">
+        <h2 style="margin:0 0 8px; color:#1e3a8a;">اختر الدرس لبدء لعبة تصادم الباصات</h2>
+        <p style="margin:0 0 14px; color:#475569;">يتم سحب <strong>8 أسئلة عشوائية</strong> من بنك الدرس في كل جولة:</p>
+
+        <div id="busLessonButtons" style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <div class="lesson-group-title">📘 دروس النحو</div>
+          <button type="button" onclick="window.busStartLesson('istithna')" style="background:#2563eb;">الاستثناء</button>
+          <button type="button" onclick="window.busStartLesson('maqsur')" style="background:#2563eb;">المقصور</button>
+          <button type="button" onclick="window.busStartLesson('manqus')" style="background:#2563eb;">المنقوص</button>
+          <button type="button" onclick="window.busStartLesson('mamdud')" style="background:#2563eb;">الممدود</button>
+          <button type="button" onclick="window.busStartLesson('mulhaq_muthanna')" style="background:#1d4ed8;">الملحق بالمثنى</button>
+          <button type="button" onclick="window.busStartLesson('mulhaq_mudhakkar')" style="background:#1d4ed8;">الملحق بجمع المذكر السالم</button>
+          <button type="button" onclick="window.busStartLesson('mulhaq_muannath')" style="background:#1d4ed8;">الملحق بجمع المؤنث السالم</button>
+          <button type="button" onclick="window.busStartLesson('isnad')" style="background:#1d4ed8;">الإسناد للضمائر</button>
+
+          <div class="lesson-group-title">✨ فروع أخرى ومراجعة شاملة</div>
+          <button type="button" onclick="window.busStartLesson('balagha')" style="background:#0f766e;">البلاغة</button>
+          <button type="button" onclick="window.busStartLesson('other')" style="background:#1e3a8a;">متنوع (بقية فروع المنهج)</button>
+        </div>
+      </div>
+
+      <!-- حاوية اللعبة تبدأ مخفية وتضم الرأس والسؤال والباصين وأزرار التحكم -->
+      <div id="busGameContainer" style="display:none;">
+        <div class="bg-header">
+          <span class="team-badge team-boys">الأولاد (يمين)</span>
+          <div class="header-center">
+            <span id="qCounter" class="q-counter">السؤال 1 / 8</span>
+            <span id="timerBadge" class="timer-badge">⏱ 45 ث</span>
+            <span id="bgStatus" class="bg-status">التوازن في المنتصف — جاهزون!</span>
+            <button type="button" id="soundToggle" class="sound-toggle" onclick="busToggleSound()">🔊 الصوت: يعمل</button>
+            <button type="button" class="sound-toggle" onclick="window.busBackToLessons()">📚 تغيير الدرس</button>
+          </div>
+          <span class="team-badge team-girls">البنات (يسار)</span>
+        </div>
+
+        <div id="questionBox" class="question-box">
+          <span id="qCategory" class="q-category">نحو</span>
+          <p id="speedHint" class="speed-hint">⚡ الحسم النهائي! أول فريق يجيب إجابة صحيحة يُسقط حافلة الخصم فوراً!</p>
+          <p id="questionText" class="question-text">جاري تحميل السؤال...</p>
+          <div id="optionsGrid" class="options-grid"></div>
+          <div id="speedAnswerBox" class="speed-answer-box"></div>
+          <div class="timer-bar-wrap"><div id="timerBar" class="timer-bar"></div></div>
+          <div class="reveal-row">
+            <button type="button" id="btnReveal" class="btn-reveal" onclick="busRevealCorrect()">إظهار الإجابة الصحيحة</button>
+            <span id="timeoutNote" class="timeout-note">انتهى الوقت!</span>
+          </div>
+        </div>
+
+        <div class="bg-stage">
+          <svg viewBox="0 0 800 320" preserveAspectRatio="xMidYMid meet">
+            <g fill="#ffffff" opacity="0.88">
+              <ellipse cx="150" cy="58" rx="45" ry="18"/><ellipse cx="180" cy="52" rx="30" ry="16"/>
+              <ellipse cx="620" cy="68" rx="50" ry="18"/><ellipse cx="655" cy="62" rx="28" ry="15"/>
+            </g>
+            <polygon points="0,320 0,185 115,185 150,320" fill="#78716c"/>
+            <polygon points="0,185 115,185 105,198 0,198" fill="#16a34a"/>
+            <polygon points="800,320 800,185 685,185 650,320" fill="#78716c"/>
+            <polygon points="685,185 800,185 800,198 695,198" fill="#16a34a"/>
+            <rect x="115" y="185" width="570" height="16" fill="#475569"/>
+            <line x1="115" y1="201" x2="685" y2="201" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="18 12"/>
+            <line x1="400" y1="176" x2="400" y2="205" stroke="#facc15" stroke-width="3" stroke-dasharray="4 3"/>
+            <rect x="260" y="201" width="14" height="120" fill="#64748b" opacity="0.5"/>
+            <rect x="526" y="201" width="14" height="120" fill="#64748b" opacity="0.5"/>
+            <g id="busesGroup" transform="translate(0, 0)">
+              <g id="busGirls">
+                <rect x="225" y="135" width="150" height="44" rx="10" fill="#db2777"/>
+                <rect x="225" y="156" width="150" height="23" rx="6" fill="#be185d"/>
+                <rect x="238" y="142" width="24" height="16" rx="3" fill="#e0f2fe"/><rect x="268" y="142" width="24" height="16" rx="3" fill="#e0f2fe"/>
+                <rect x="298" y="142" width="24" height="16" rx="3" fill="#e0f2fe"/><rect x="330" y="142" width="32" height="18" rx="4" fill="#bae6fd"/>
+                <text x="295" y="172" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">البنات</text>
+                <circle cx="373" cy="166" r="4" fill="#fde047"/>
+                <circle cx="258" cy="180" r="10" fill="#1e293b"/><circle cx="258" cy="180" r="4" fill="#cbd5e1"/>
+                <circle cx="342" cy="180" r="10" fill="#1e293b"/><circle cx="342" cy="180" r="4" fill="#cbd5e1"/>
+              </g>
+              <g id="busBoys">
+                <rect x="425" y="135" width="150" height="44" rx="10" fill="#2563eb"/>
+                <rect x="425" y="156" width="150" height="23" rx="6" fill="#1d4ed8"/>
+                <rect x="438" y="142" width="32" height="18" rx="4" fill="#bae6fd"/><rect x="478" y="142" width="24" height="16" rx="3" fill="#e0f2fe"/>
+                <rect x="508" y="142" width="24" height="16" rx="3" fill="#e0f2fe"/><rect x="538" y="142" width="24" height="16" rx="3" fill="#e0f2fe"/>
+                <text x="505" y="172" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">الأولاد</text>
+                <circle cx="427" cy="166" r="4" fill="#fde047"/>
+                <circle cx="458" cy="180" r="10" fill="#1e293b"/><circle cx="458" cy="180" r="4" fill="#cbd5e1"/>
+                <circle cx="542" cy="180" r="10" fill="#1e293b"/><circle cx="542" cy="180" r="4" fill="#cbd5e1"/>
+              </g>
+            </g>
+          </svg>
+        </div>
+
+        <div class="bg-controls">
+          <button type="button" id="btnBoysPush" class="bg-btn btn-boys" onclick="busPush(-1)">◀ الأولاد أسرع (دفع البنات)</button>
+          <button type="button" id="btnGirlsPush" class="bg-btn btn-girls" onclick="busPush(1)">البنات أسرع (دفع الأولاد) ▶</button>
+          <button type="button" id="btnSpeedQ" class="bg-btn btn-speed" onclick="busStartSpeedQuestion()">⚡ سؤال السرعة</button>
+          <button type="button" id="btnNextQ" class="bg-btn btn-next" onclick="busSkipQuestion()">تخطي للسؤال التالي</button>
+          <button type="button" id="btnShuffle" class="bg-btn btn-shuffle" onclick="busToggleShuffleMode()">🔀 العشوائية: مفعلة</button>
+          <button type="button" id="btnReset" class="bg-btn btn-reset" onclick="busReset()">إعادة اللعبة</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="mysteryStage" dir="rtl">
+      <h2 class="mystery-title">🕵️ الطالب الخفي</h2>
+      <div id="mysteryClassTag" class="mystery-class-tag">الفصل: 10Z</div>
+      <div class="mystery-card" title="مرّر الماوس لكشف الاسم">
+        <div class="mystery-avatar">؟</div>
+        <div class="mystery-name-overlay">
+          <div id="mysteryStudentName" class="mystery-student-name">—</div>
+          <div id="mysteryStudentNum" class="mystery-student-num"></div>
+        </div>
+      </div>
+      <div class="mystery-idea">
+        <strong>فكرة الطالب الخفي:</strong> إذا التزم هذا الطالب بآداب الفصل، وقام بالمشاركة في الحصة، يحصل كل طلاب الفصل على <strong>نقاط بونص في المشاركة والسلوك</strong> + <strong>Hint للجميع</strong> أثناء امتحان أو تقييم.
+      </div>
+      <div class="mystery-actions">
+        <button type="button" class="mystery-action-btn" onclick="pickRandomMysteryStudent()">🎲 اختيار طالب خفي جديد</button>
+        <button type="button" class="mystery-action-btn sec" onclick="returnToPdfView()">📄 العودة</button>
+      </div>
+    </div>
+
+    <div id="surpriseStage" dir="rtl">
+      <h2 id="surpriseBanner" class="surprise-banner">توقف! سؤال خاطف</h2>
+      <div id="surpriseClassTag" class="surprise-sub">الفصل: 10Z — اضغط اسم الطالب لمنحه +100 نقطة مباشرة</div>
+      <div class="surprise-alarm-bar">
+        <label for="surpriseMode">المنبّه:</label>
+        <select id="surpriseMode" onchange="toggleSurpriseCustomInputs()">
+          <option value="random">عشوائي (10 – 25 دقيقة)</option>
+          <option value="12">بعد 12 دقيقة</option>
+          <option value="20">بعد 20 دقيقة</option>
+          <option value="custom">مخصص (دقائق)</option>
+        </select>
+        <input id="surpriseMinInput" type="number" min="1" max="90" value="12" style="width:64px; display:none;" title="الدقائق" />
+        <button type="button" id="armAlarmBtn" class="surprise-act-btn amber" onclick="armSurpriseAlarm()">⏰ تفعيل المنبّه</button>
+        <button type="button" id="cancelAlarmBtn" class="surprise-act-btn sec" style="display:none;" onclick="cancelSurpriseAlarm()">إلغاء المنبّه</button>
+        <span id="surpriseAlarmStatus" class="surprise-alarm-status">المنبّه غير مفعّل</span>
+      </div>
+      <div class="surprise-grid">
+        <div class="surprise-card asker">
+          <span class="surprise-role">السائل</span>
+          <button type="button" id="askerNameBtn" class="surprise-name-btn" onclick="awardSurpriseStudent('asker')">
+            <span id="askerNameText">—</span>
+            <small id="askerMetaText">اضغط لإضافة +100 نقطة</small>
+          </button>
+          <div class="surprise-timer-wrap"><div id="askerTimerBar" class="surprise-timer-bar"></div></div>
+          <div id="askerTimerLabel" class="surprise-timer-label">20 ثانية لإعداد السؤال</div>
+          <button type="button" id="askerTimerBtn" class="surprise-timer-btn" onclick="toggleSurpriseTimer('asker', 20)">⏱ تشغيل مؤقت السائل (20 ث)</button>
+        </div>
+        <div class="surprise-card answerer">
+          <span class="surprise-role">المسؤول</span>
+          <button type="button" id="answererNameBtn" class="surprise-name-btn" onclick="awardSurpriseStudent('answerer')">
+            <span id="answererNameText">—</span>
+            <small id="answererMetaText">اضغط لإضافة +100 نقطة</small>
+          </button>
+          <div class="surprise-timer-wrap"><div id="answererTimerBar" class="surprise-timer-bar"></div></div>
+          <div id="answererTimerLabel" class="surprise-timer-label">20 ثانية للإجابة</div>
+          <button type="button" id="answererTimerBtn" class="surprise-timer-btn" onclick="toggleSurpriseTimer('answerer', 20)">⏱ تشغيل مؤقت المسؤول (20 ث)</button>
+        </div>
+      </div>
+      <div class="surprise-actions">
+        <button type="button" id="toggleRevealSurpriseBtn" class="surprise-act-btn amber" onclick="toggleRevealSurprise()">👁 إظهار الاسمين</button>
+        <button type="button" class="surprise-act-btn warn" onclick="triggerSurpriseRound(true)">🔔 اختيار ثنائي جديد</button>
+        <button type="button" class="surprise-act-btn sec" onclick="returnToPdfView()">📄 العودة</button>
+      </div>
+    </div>
+  </div>
+
+  <aside id="sidebar" class="sidebar">
+    <div class="sb-head">
+      <div class="sb-row">
+        <select id="classSelect" onchange="switchClass()">
+          <option value="10Z">10Z</option><option value="10L">10L</option><option value="10A">10A</option>
+          <option value="10S">10S</option><option value="10E">10E</option><option value="10I">10I</option><option value="10N">10N</option>
+        </select>
+        <input id="countInput" type="number" min="1" max="100" value="40" style="width:62px;" title="عدد الطلاب" />
+        <button class="sb-btn" onclick="applyCount()">تطبيق</button>
+      </div>
+      <div class="sb-row">
+        <button class="sb-btn teal" onclick="openNamesModal()">الأسماء</button>
+        <button class="sb-btn sec" onclick="exportCsv()">Excel</button>
+        <button class="sb-btn green" onclick="setAllToHundred()">الكل 100</button>
+        <button class="sb-btn warn" onclick="resetClass()">تصفير الفصل</button>
+      </div>
+      <div class="sb-row">
+        <button class="sb-btn indigo" onclick="exportBackup()">تصدير نسخة</button>
+        <button class="sb-btn sec" onclick="document.getElementById('backupInput').click()">استيراد نسخة</button>
+        <input type="file" id="backupInput" accept="application/json,.json" style="display:none;" onchange="importBackup(event)" />
+      </div>
+      <div class="mode-switch">
+        <button id="modeCorrectBtn" type="button" class="mode-btn active-correct" onclick="setMode(50)">✔ صح (+50)</button>
+        <button id="modePartBtn" type="button" class="mode-btn" onclick="setMode(20)">✋ مشاركة (+20)</button>
+      </div>
+    </div>
+    <div id="grid" class="grid"></div>
+    <section class="king-box" aria-label="ملك الأسبوع">
+      <svg class="king-crown" viewBox="0 0 64 42" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M6 34L11 11L23 22L32 7L41 22L53 11L58 34H6Z" fill="#F59E0B" stroke="#B45309" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="8" y="34" width="48" height="5" rx="2.5" fill="#D97706"/>
+        <circle cx="32" cy="7" r="3" fill="#FEF08A"/><circle cx="11" cy="11" r="2.5" fill="#FEF08A"/><circle cx="53" cy="11" r="2.5" fill="#FEF08A"/>
+      </svg>
+      <button id="kingBtn" type="button" class="king-btn" onclick="declareKingOfToday()">The king of the week</button>
+      <textarea id="kingField" class="king-field" rows="2" placeholder="يظهر هنا اسم أعلى طالب في الأسبوع (المكافأة: يوم Out of uniform)..." oninput="autoGrowKingField()"></textarea>
+      <div id="kingScore" class="king-score"></div>
+      <div class="king-actions">
+        <button type="button" class="king-mini" onclick="openCertificateModal()" style="background:#fef3c7;border-color:#b45309;color:#78350f;">🏅 شهادة تقدير (PNG)</button>
+        <button type="button" class="king-mini" onclick="undoLastKingAward()">تراجع عن آخر تتويج</button>
+        <button type="button" class="king-mini" onclick="resetKingWins()">تصفير سجل الكينج</button>
+      </div>
+    </section>
+    <div class="sb-foot" id="sbFoot">نقرة = +50 | كليك يمين = -10 (سلوك) | تُجمع الدرجات طوال الأسبوع | مكافأة الكينج: يوم Out of uniform.</div>
+  </aside>
+
+  <div id="namesModal" class="modal-backdrop" onclick="if(event.target===this)closeNamesModal()">
+    <div class="modal-card">
+      <h3 id="namesModalTitle">أسماء الطلاب</h3>
+      <p class="modal-hint">اكتب اسماً واحداً في كل سطر بالترتيب (1، 2، 3...). سيظهر داخل الزر الاسم الأول مع اختصار الاسم الثاني.</p>
+      <textarea id="namesTextarea"></textarea>
+      <div class="modal-actions">
+        <button class="sb-btn sec" type="button" onclick="closeNamesModal()">إلغاء</button>
+        <button class="sb-btn" type="button" onclick="saveNames()">حفظ الأسماء</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY = "slide_sidebar_participation_v1";
+    const TARGET_SCORE = 100;
+    const BEHAVIOR_PENALTY = 10;
+    let currentStep = 50;
+    let db = {};
+
+    let currentClass = document.getElementById("classSelect").value || "10Z";
+    let lastStudent = null;
+    let lastKingAward = null;
+
+    function setAllToHundred() {
+      ensureClass(currentClass);
+      const d = db[currentClass];
+      if (!confirm(`إعطاء جميع طلاب فصل ${currentClass} (${d.total} طالب) درجة 100 الآن؟`)) return;
+      for (let i = 1; i <= d.total; i++) d.counts[i] = TARGET_SCORE;
+      lastStudent = null; save(); render();
+    }
+    function todayKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    }
+    function setMode(step) {
+      currentStep = step;
+      document.getElementById("modeCorrectBtn").className = "mode-btn" + (step === 50 ? " active-correct" : "");
+      document.getElementById("modePartBtn").className = "mode-btn" + (step === 20 ? " active-part" : "");
+      document.getElementById("sbFoot").textContent = `نقرة = +${step} | كليك يمين = -${BEHAVIOR_PENALTY} (سلوك) | 100 = أخضر فاتح | تُجمع الدرجات طوال الأسبوع | مكافأة الكينج: يوم Out of uniform.`;
+    }
+    function ensureClass(cls) {
+      if (!db[cls]) db[cls] = { total: 40, counts: {}, names: [], kingWins: {}, kingHistory: [] };
+      if (!db[cls].counts) db[cls].counts = {};
+      if (!Array.isArray(db[cls].names)) db[cls].names = [];
+      if (!db[cls].kingWins) db[cls].kingWins = {};
+      if (!Array.isArray(db[cls].kingHistory)) db[cls].kingHistory = [];
+      if (!db[cls].photos || typeof db[cls].photos !== "object") db[cls].photos = {};
+    }
+    function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(db));
+  } catch (e) {
+    console.warn("save() localStorage warning:", e);
+  }
+}
+
+    function exportBackup() {
+      const payload = JSON.stringify({ version: 2, exportedAt: new Date().toISOString(), db }, null, 2);
+      const blob = new Blob([payload], { type: "application/json;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "participation_backup.json"; a.click();
+    }
+    function importBackup(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || "{}"));
+          const incoming = parsed && parsed.db && typeof parsed.db === "object" ? parsed.db : parsed;
+          if (!incoming || typeof incoming !== "object") throw new Error("صيغة غير صالحة");
+          if (!confirm("استبدال البيانات الحالية على هذا الجهاز بالنسخة المستوردة؟")) return;
+          db = incoming; save(); lastStudent = null; lastKingAward = null;
+          document.getElementById("kingField").value = ""; document.getElementById("kingScore").textContent = "";
+          autoGrowKingField(); render(); alert("تم استيراد النسخة بنجاح.");
+        } catch { alert("تعذّر قراءة ملف النسخة."); } finally { event.target.value = ""; }
+      };
+      reader.readAsText(file, "utf-8");
+    }
+    function formatShortName(fullName, num) {
+      const clean = (fullName || "").trim().replace(/\s+/g, " ");
+      if (!clean) return String(num);
+      const parts = clean.split(" ");
+      return parts.length === 1 ? parts[0] : `${parts[0]} ${parts[1].charAt(0)}.`;
+    }
+    function autoGrowKingField() {
+      const el = document.getElementById("kingField");
+      el.style.height = "auto";
+      el.style.height = Math.max(54, el.scrollHeight) + "px";
+    }
+    function declareKingOfToday() {
+      ensureClass(currentClass);
+      const d = db[currentClass];
+      let maxScore = -Infinity;
+      const topStudents = [];
+      for (let i = 1; i <= d.total; i++) {
+        const c = d.counts[i] || 0;
+        if (c > maxScore) { maxScore = c; topStudents.length = 0; topStudents.push(i); }
+        else if (c === maxScore) topStudents.push(i);
+      }
+      const field = document.getElementById("kingField");
+      const scoreEl = document.getElementById("kingScore");
+      if (maxScore <= 0 || !topStudents.length) { field.value = ""; scoreEl.textContent = "لا توجد درجات موجبة مسجلة بعد."; autoGrowKingField(); return; }
+      const stamp = todayKey();
+      const already = lastKingAward && lastKingAward.cls === currentClass && lastKingAward.dateKey === stamp && JSON.stringify(lastKingAward.students) === JSON.stringify(topStudents);
+      if (!already) {
+        topStudents.forEach((i) => { d.kingWins[i] = (d.kingWins[i] || 0) + 1; });
+        d.kingHistory.push({ date: stamp, students: [...topStudents], score: maxScore });
+        lastKingAward = { cls: currentClass, students: [...topStudents], dateKey: stamp }; save();
+      }
+      field.value = topStudents.map((i) => `${formatShortName(d.names[i - 1] || "", i)} (#${i}) (${d.kingWins[i] || 0})`).join(" ، ");
+      scoreEl.textContent = `ملك الأسبوع — الدرجة: ${maxScore} | المكافأة: يوم Out of uniform`;
+      autoGrowKingField(); render();
+    }
+    function undoLastKingAward() {
+      ensureClass(currentClass);
+      const d = db[currentClass];
+      const last = d.kingHistory.pop();
+      if (!last) return alert("لا يوجد تتويج أخير للتراجع عنه.");
+      (last.students || []).forEach((i) => { d.kingWins[i] = Math.max(0, (d.kingWins[i] || 0) - 1); });
+      lastKingAward = null; save(); document.getElementById("kingScore").textContent = "تم التراجع عن آخر تتويج."; render();
+    }
+    function resetKingWins() {
+      ensureClass(currentClass);
+      if (!confirm(`تصفير سجل مرات الكينج لفصل ${currentClass}؟`)) return;
+      db[currentClass].kingWins = {}; db[currentClass].kingHistory = []; lastKingAward = null; save();
+      document.getElementById("kingField").value = ""; document.getElementById("kingScore").textContent = ""; autoGrowKingField(); render();
+    }
+    function toggleSidebar() {
+      const sb = document.getElementById("sidebar");
+      const btn = document.getElementById("toggleBtn");
+      sb.classList.toggle("collapsed");
+      btn.textContent = sb.classList.contains("collapsed") ? "إظهار الشريط" : "إخفاء الشريط";
+    }
+    document.getElementById("pdfInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      document.getElementById("deckFrame").src = URL.createObjectURL(file);
+      hasLoadedPdf = true;
+      syncStageVisibility("pdf");
+    });
+    function switchClass() {
+      currentClass = document.getElementById("classSelect").value;
+      lastStudent = null; lastKingAward = null;
+      document.getElementById("kingField").value = ""; document.getElementById("kingScore").textContent = "";
+      autoGrowKingField(); render();
+    }
+    function applyCount() {
+      ensureClass(currentClass);
+      const v = parseInt(document.getElementById("countInput").value, 10);
+      if (v >= 1 && v <= 100) { db[currentClass].total = v; save(); render(); }
+    }
+    function openNamesModal() {
+      ensureClass(currentClass);
+      document.getElementById("namesModalTitle").textContent = `أسماء الطلاب — ${currentClass}`;
+      document.getElementById("namesTextarea").value = db[currentClass].names.join("\n");
+      document.getElementById("namesModal").classList.add("open");
+    }
+    function closeNamesModal() { document.getElementById("namesModal").classList.remove("open"); }
+    function saveNames() {
+      ensureClass(currentClass);
+      const lines = document.getElementById("namesTextarea").value.split(/\r?\n/).map((s) => s.trim());
+      while (lines.length && lines[lines.length - 1] === "") lines.pop();
+      db[currentClass].names = lines; save(); closeNamesModal(); render();
+    }
+    function resetClass() {
+      ensureClass(currentClass);
+      if (!confirm(`تصفير درجات الأسبوع لفصل ${currentClass}؟`)) return;
+      db[currentClass].counts = {}; lastStudent = null; lastKingAward = null;
+      document.getElementById("kingField").value = ""; document.getElementById("kingScore").textContent = "";
+      autoGrowKingField(); save(); render();
+    }
+    function csvEscape(val) { return `"${String(val || "").replace(/"/g, '""')}"`; }
+    function exportCsv() {
+      ensureClass(currentClass);
+      const d = db[currentClass];
+      const lines = [["رقم الكشف", "الاسم الكامل", "الاسم المختصر", "مجموع نقاط الأسبوع", "مرات كينج الأسبوع"].map(csvEscape).join(",")];
+      for (let i = 1; i <= d.total; i++) {
+        const fullName = d.names[i - 1] || "";
+        lines.push([i, fullName, formatShortName(fullName, i), Number(d.counts[i] || 0), Number((d.kingWins && d.kingWins[i]) || 0)].map(csvEscape).join(","));
+      }
+      const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = `participation_week_${currentClass}_${todayKey()}.csv`; a.click();
+    }
+    function render() {
+      ensureClass(currentClass);
+      const d = db[currentClass];
+      document.getElementById("countInput").value = d.total;
+      document.getElementById("lastBadge").textContent = lastStudent
+        ? `آخر تحديث: ${formatShortName(d.names[lastStudent - 1] || "", lastStudent)} (#${lastStudent}) — ${d.counts[lastStudent] || 0}`
+        : "";
+      const grid = document.getElementById("grid");
+      grid.innerHTML = "";
+      for (let i = 1; i <= d.total; i++) {
+        const c = d.counts[i] || 0;
+        const wins = d.kingWins[i] || 0;
+        const fullName = d.names[i - 1] || "";
+        const el = document.createElement("button");
+        el.type = "button";
+        const stateClass = c >= TARGET_SCORE ? " done" : (c > 0 ? " hit" : (c < 0 ? " neg" : ""));
+        el.className = "pill" + stateClass + (lastStudent === i ? " last" : "");
+        const badgeHtml = wins > 0 ? `<span class="k-badge">👑${wins}</span>` : "";
+        el.innerHTML = `${badgeHtml}<span class="n">${i}</span><span class="name">${formatShortName(fullName, i)}</span><span class="c">${c}</span>`;
+        el.onclick = () => { const usedStep = currentStep; d.counts[i] = c + usedStep; lastStudent = i; save(); if (usedStep === 20) setMode(50); render(); };
+        el.oncontextmenu = (e) => { e.preventDefault(); d.counts[i] = c - BEHAVIOR_PENALTY; lastStudent = i; save(); render(); };
+        grid.appendChild(el);
+      }
+    }
+    render();
+(async function hydrateRosterFromJson() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    const parsedLocal = raw ? JSON.parse(raw) : null;
+    const hasLocalStudents =
+      parsedLocal &&
+      typeof parsedLocal === "object" &&
+      Object.values(parsedLocal).some((cls) => cls && Array.isArray(cls.names) && cls.names.length > 0);
+
+    if (hasLocalStudents) {
+      db = parsedLocal;
+      render();
+      return;
+    }
+
+    const res = await fetch("./roster.json", { cache: "no-store" });
+    if (!res.ok) return;
+
+    const data = await res.json();
+    const incoming = data && data.db && typeof data.db === "object" ? data.db : data;
+    if (!incoming || typeof incoming !== "object" || !Object.keys(incoming).length) return;
+
+    db = incoming;
+
+    // حفظ محلي داخل try/catch مستقل حتى لا يوقف render() على الموبايل
+    try {
+      localStorage.setItem(KEY, JSON.stringify(db));
+    } catch (e) {
+      console.warn("localStorage full, rendering in memory only:", e);
+    }
+
+    const classKeys = Object.keys(db);
+    if (!db[currentClass] && classKeys.length) {
+      currentClass = classKeys[0];
+    }
+    const sel = document.getElementById("classSelect");
+    if (sel) {
+      sel.innerHTML = classKeys.map((k) => `<option value="${k}">${k}</option>`).join("");
+      sel.value = currentClass;
+    }
+
+    render();
+    if (typeof populatePuzzleStudents === "function") populatePuzzleStudents();
+    if (typeof broadcastRoster === "function" && hostConns?.length) broadcastRoster();
+  } catch (err) {
+    console.error("hydrateRosterFromJson error:", err);
+  }
+})();
+
+    let hasLoadedPdf = false;
+    let mysteryByClass = {};
+    let mysteryStudentIndex = null;
+    function saveMystery() {}
+    function syncStageVisibility(mode) {
+      const gameStage = document.getElementById("gameStage");
+      const mysteryStage = document.getElementById("mysteryStage");
+      const surpriseStage = document.getElementById("surpriseStage");
+      const deckFrame = document.getElementById("deckFrame");
+      const emptyDeck = document.getElementById("emptyDeck");
+      const launchBtn = document.getElementById("launchGameBtn");
+      const returnBtn = document.getElementById("returnPdfBtn");
+
+      gameStage.style.display = "none";
+      mysteryStage.style.display = "none";
+      surpriseStage.style.display = "none";
+      deckFrame.style.display = "none";
+      emptyDeck.style.display = "none";
+
+      if (mode === "game") {
+        gameStage.style.display = "flex";
+        launchBtn.style.display = "none";
+        returnBtn.style.display = "inline-block";
+      } else if (mode === "mystery") {
+        mysteryStage.style.display = "flex";
+        launchBtn.style.display = "inline-block";
+        returnBtn.style.display = "inline-block";
+        if (typeof window.busStopTimer === "function") window.busStopTimer(false);
+      } else if (mode === "surprise") {
+        surpriseStage.style.display = "flex";
+        launchBtn.style.display = "inline-block";
+        returnBtn.style.display = "inline-block";
+        if (typeof window.busStopTimer === "function") window.busStopTimer(false);
+      } else {
+        launchBtn.style.display = "inline-block";
+        returnBtn.style.display = "none";
+        if (hasLoadedPdf) deckFrame.style.display = "block";
+        else emptyDeck.style.display = "flex";
+        if (typeof window.busStopTimer === "function") window.busStopTimer(false);
+      }
+    }
+
+    function pickRandomMysteryStudent() {
+      ensureClass(currentClass);
+      const total = Math.max(1, Number(db[currentClass].total) || 40);
+      mysteryStudentIndex = Math.floor(Math.random() * total) + 1;
+      mysteryByClass[currentClass] = mysteryStudentIndex;
+      saveMystery(); renderMysteryStudent();
+    }
+    function renderMysteryStudent() {
+      ensureClass(currentClass);
+      const d = db[currentClass];
+      const total = Math.max(1, Number(d.total) || 40);
+      document.getElementById("mysteryClassTag").textContent = `الفصل: ${currentClass}`;
+      const savedIdx = mysteryByClass[currentClass];
+      mysteryStudentIndex = (savedIdx && savedIdx >= 1 && savedIdx <= total) ? savedIdx : (Math.floor(Math.random() * total) + 1);
+      mysteryByClass[currentClass] = mysteryStudentIndex; saveMystery();
+      document.getElementById("mysteryStudentName").textContent = (d.names[mysteryStudentIndex - 1] || "").trim() || `طالب رقم ${mysteryStudentIndex}`;
+      document.getElementById("mysteryStudentNum").textContent = `رقم الكشف: ${mysteryStudentIndex}`;
+    }
+    function openMysteryStage() { syncStageVisibility("mystery"); renderMysteryStudent(); }
+
+    let surpriseAlarmTimeout = null, surpriseAlarmTick = null, surpriseAlarmTargetTs = null;
+    let surprisePair = { asker: null, answerer: null }, surpriseAwarded = { asker: false, answerer: false };
+    let surpriseTimers = { asker: null, answerer: null }, surpriseRevealed = false;
+    function playSurpriseBell() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        [880, 1174.66, 880, 1318.51].forEach((f, idx) => {
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.type = "triangle"; osc.frequency.setValueAtTime(f, ctx.currentTime + idx * 0.18);
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.18);
+          gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + idx * 0.18 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.18 + 0.25);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.18); osc.stop(ctx.currentTime + idx * 0.18 + 0.27);
+        });
+      } catch (e) {}
+    }
+    function toggleSurpriseCustomInputs() { document.getElementById("surpriseMinInput").style.display = document.getElementById("surpriseMode").value === "custom" ? "inline-block" : "none"; }
+    function updateSurpriseAlarmUI() {
+      const statusEl = document.getElementById("surpriseAlarmStatus"), armBtn = document.getElementById("armAlarmBtn"), cancelBtn = document.getElementById("cancelAlarmBtn"), topBtn = document.getElementById("surpriseBtn");
+      if (!surpriseAlarmTargetTs) { statusEl.textContent = "المنبّه غير مفعّل"; armBtn.style.display = "inline-block"; cancelBtn.style.display = "none"; topBtn.classList.remove("armed"); return; }
+      const remSec = Math.max(0, Math.ceil((surpriseAlarmTargetTs - Date.now()) / 1000));
+      statusEl.textContent = `مفعّل — يرن بعد ${Math.floor(remSec / 60)}:${String(remSec % 60).padStart(2, "0")}`;
+      armBtn.style.display = "none"; cancelBtn.style.display = "inline-block"; topBtn.classList.add("armed");
+    }
+    function armSurpriseAlarm() {
+      cancelSurpriseAlarm();
+      const mode = document.getElementById("surpriseMode").value;
+      const minutes = mode === "random" ? Math.floor(Math.random() * 16) + 10 : (mode === "12" ? 12 : (mode === "20" ? 20 : Math.max(1, Math.min(90, parseInt(document.getElementById("surpriseMinInput").value, 10) || 12))));
+      const ms = minutes * 60 * 1000;
+      surpriseAlarmTargetTs = Date.now() + ms; updateSurpriseAlarmUI();
+      surpriseAlarmTick = setInterval(() => { if (surpriseAlarmTargetTs) updateSurpriseAlarmUI(); }, 1000);
+      surpriseAlarmTimeout = setTimeout(() => { cancelSurpriseAlarm(); if (!surprisePair.asker || !surprisePair.answerer) pickRandomPair(); surpriseRevealed = true; openSurpriseStage(); playSurpriseBell(); }, ms);
+    }
+    function cancelSurpriseAlarm() { clearTimeout(surpriseAlarmTimeout); clearInterval(surpriseAlarmTick); surpriseAlarmTimeout = surpriseAlarmTick = surpriseAlarmTargetTs = null; updateSurpriseAlarmUI(); }
+    function stopSurpriseTimer(role, resetLabel) {
+      clearInterval(surpriseTimers[role]); surpriseTimers[role] = null;
+      const btn = document.getElementById(role === "asker" ? "askerTimerBtn" : "answererTimerBtn");
+      const bar = document.getElementById(role === "asker" ? "askerTimerBar" : "answererTimerBar");
+      const label = document.getElementById(role === "asker" ? "askerTimerLabel" : "answererTimerLabel");
+      btn.classList.remove("stop");
+      btn.textContent = role === "asker" ? "⏱ تشغيل مؤقت السائل (20 ث)" : "⏱ تشغيل مؤقت المسؤول (20 ث)";
+      if (resetLabel) { bar.style.width = "100%"; bar.style.background = "#22c55e"; label.textContent = role === "asker" ? "20 ثانية لإعداد السؤال" : "20 ثانية للإجابة"; }
+    }
+    function toggleSurpriseTimer(role, seconds) {
+      if (surpriseTimers[role]) return stopSurpriseTimer(role, false);
+      stopSurpriseTimer(role === "asker" ? "answerer" : "asker", false);
+      const btn = document.getElementById(role === "asker" ? "askerTimerBtn" : "answererTimerBtn");
+      const bar = document.getElementById(role === "asker" ? "askerTimerBar" : "answererTimerBar");
+      const label = document.getElementById(role === "asker" ? "askerTimerLabel" : "answererTimerLabel");
+      const startTs = Date.now(), totalMs = seconds * 1000;
+      btn.classList.add("stop"); btn.textContent = "⏹ إيقاف المؤقت"; bar.style.width = "100%"; bar.style.background = "#22c55e"; label.textContent = `المتبقي: ${seconds} ث`;
+      surpriseTimers[role] = setInterval(() => {
+        const leftMs = Math.max(0, totalMs - (Date.now() - startTs));
+        const pct = (leftMs / totalMs) * 100;
+        bar.style.width = pct + "%"; bar.style.background = pct <= 30 ? "#ef4444" : (pct <= 60 ? "#f59e0b" : "#22c55e");
+        label.textContent = `المتبقي: ${Math.ceil(leftMs / 1000)} ث`;
+        if (leftMs <= 0) { stopSurpriseTimer(role, false); bar.style.width = "0%"; bar.style.background = "#ef4444"; label.textContent = "انتهى الوقت!"; playSurpriseBell(); }
+      }, 100);
+    }
+    function pickRandomPair() {
+      ensureClass(currentClass);
+      const total = Math.max(2, Number(db[currentClass].total) || 40);
+      const asker = Math.floor(Math.random() * total) + 1;
+      let answerer = Math.floor(Math.random() * total) + 1;
+      while (total > 1 && answerer === asker) answerer = Math.floor(Math.random() * total) + 1;
+      surprisePair = { asker, answerer }; surpriseAwarded = { asker: false, answerer: false };
+    }
+    function renderSurprisePair() {
+      ensureClass(currentClass);
+      const d = db[currentClass];
+      document.getElementById("toggleRevealSurpriseBtn").textContent = surpriseRevealed ? "🙈 إخفاء الاسمين" : "👁 إظهار الاسمين";
+      document.getElementById("surpriseClassTag").textContent = surpriseRevealed ? `الفصل: ${currentClass} — اضغط اسم الطالب لمنحه +100 نقطة مباشرة` : `الفصل: ${currentClass} — الاسمان مخفيان حتى يرن الجرس!`;
+      const getName = (idx) => idx ? ((d.names[idx - 1] || "").trim() || `طالب رقم ${idx}`) : "—";
+      ["asker", "answerer"].forEach((role) => {
+        const btn = document.getElementById(role + "NameBtn");
+        const txt = document.getElementById(role + "NameText");
+        const meta = document.getElementById(role + "MetaText");
+        if (!surpriseRevealed) { txt.textContent = "؟"; btn.classList.remove("awarded"); meta.textContent = "مخفي حتى يرن الجرس"; }
+        else { txt.textContent = getName(surprisePair[role]); btn.classList.toggle("awarded", !!surpriseAwarded[role]); meta.textContent = surpriseAwarded[role] ? "✔ تم منح +100 نقطة" : `رقم ${surprisePair[role] || "-"} — اضغط لإضافة +100 نقطة`; }
+      });
+    }
+    function toggleRevealSurprise() { surpriseRevealed = !surpriseRevealed; renderSurprisePair(); }
+    function awardSurpriseStudent(role) {
+      if (!surpriseRevealed || !surprisePair[role]) return;
+      ensureClass(currentClass);
+      const idx = surprisePair[role];
+      db[currentClass].counts[idx] = (db[currentClass].counts[idx] || 0) + 100;
+      lastStudent = idx; surpriseAwarded[role] = true; save(); render(); renderSurprisePair();
+    }
+    function triggerSurpriseRound(withSound) { stopSurpriseTimer("asker", true); stopSurpriseTimer("answerer", true); surpriseRevealed = false; pickRandomPair(); renderSurprisePair(); if (withSound) playSurpriseBell(); }
+    function openSurpriseStage() { syncStageVisibility("surprise"); if (!surprisePair.asker || !surprisePair.answerer) triggerSurpriseRound(false); else renderSurprisePair(); updateSurpriseAlarmUI(); }
+
+    function openBusGame() {
+      syncStageVisibility("game");
+      if (typeof window.busShowLessonScreen === "function") window.busShowLessonScreen();
+    }
+    function returnToPdfView() { syncStageVisibility("pdf"); }
+
+    // =========================================================================
+    // === منطق لعبة الحافلتين (بنك أسئلة لكل درس — يسحب 8 أسئلة عشوائياً) ===
+    // =========================================================================
+    (function () {
+      // 1) بنك الأسئلة الرئيسي — انسخ أي سطر وزوّد الأسئلة لكل درس كما تحب
+      // كل درس له قيمة lesson محددة، والنحو مفصل بالاسم، والبلاغة "بلاغة"، والمتنوع يشمل الباقي
+      const QUESTIONS = [
+        // --- 1. الاستثناء (نحو) ---
+        { category: "نحو - الاستثناء", lesson: "istithna", q: "ما إعراب كلمة (طالبا) في جملة: حضر الطلاب إلا طالبا؟", options: ["مستثنى منصوب", "بدل مرفوع", "فاعل مرفوع", "مفعول به منصوب"], answer: 0 },
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "ما إعراب كلمة (معلمين ) في جملة: كافأنا المعلمون سوى معلميْن؟", options: ["مستثنى منصوب", "مضاف إليه مجرور", "فاعل مرفوع", "مفعول به منصوب"], answer: 1 },
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "نجا كل الركاب ما خلا راكبين - ما إعراب راكبيْن؟", options: ["اسم مجرور", "مفعول به منصوب", "مستثنى منصوب", "الأولى والثانية"], answer: 1 }, 
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "اشترك كل الطلاب عدا طالب - ما نوع كلمة عدا؟", options: ["اسم استثناء", "فعل ماض", "حرف جر", "الثانية والثالثة"], answer: 2 }, 
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "دعوت كل الزملاء سوى أخيك - ضع إلا بدلا من سوى وغيّر ما يلزم", options: ["إلا أخيك", "إلا أخك", "إلا أخاك", "الا أخوك"], answer: 2 }, 
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "لم أنفق إلا مائتي جنيه - ما إعراب المستثنى في العبارة؟", options: ["مفعول به منصوب", "مضاف إليه", "مستثنى منصوب", "تمييز منصوب"], answer: 0 }, 
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "خلا المنزل من الفاكهة - نفد الطعام خلا الفاكهة/ أعرب ما بعد الفعل خلا على الترتيب", options: ["مفعول به - اسم مجرور", "فاعل- مستثنى ", "اسم مجرور - مفعول به", "فاعل - مفعول به"], answer: 3 },
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "ما شوقي إلا شاعر - أعرب كلمة شاعر", options: ["مفعول به منصوب", "مبتدأ مؤخر", "خبر مرفوع", "مستثنى منصوب"], answer: 2 },
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "ما حفظت من الشعر إلا قصيدة المتنبي- أعرب كلمة قصيدة", options: ["مضاف إليه", "مفعول به", "مستثنى منصوب", "بدل مجرور"], answer: 1 },
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "كل ابن آدم خطّاء إلا الأنبياء لأنهم معصومون - أعرب الأنبياء", options: ["مضاف إليه", "مفعول به", "مستثنى منصوب", "خبر مرفوع"], answer: 2 },
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "ما خلا الوطن من مِحَن على مدار القرون - ما إعراب كلمة الوطن؟", options: ["فاعل", "مفعول به", "اسم مجرور", "مستثنى منصوب"], answer: 0 },
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "اجعل كلمة المكافحون واجبة النصب على الاستثناء", options: [" ما يفوز الناس إلا المكافحين", "قد يخسر الجميع إلا المكافحين", "قد يخسر الناس خلا المكافحين", "ما فاز إلا المكافحون"], answer: 1 },
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "لم يصل في موعده أحد إلا أخوك - أعرب المستثنى", options: ["خبر مرفوع", "بدل مرفوع", "مستثنى مرفوع", "فاعل مرفوع"], answer: 1 },
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "لم يحضر أحد إلا أبو بكر - ضع غير مكان إلا واضبطها وغيّر ما يلزم", options: ["غيرُ أبا بكر", "غيرَ أبو بكر", "غيرِ أبي بكر", "غيرُ أبي بكر"], answer: 3 },
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "لم يهتم بالشعر سوى المثقفين- بيّن علامة إعراب كلمة سوى", options: ["منصوبة بفتحة مقدرة", "مرفوعة بضمة مقدرة", "مرفوعة بضمة ظاهرة", "منصوبة بفتحة ظاهرة"], answer: 1 },
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "ما كرّمنا ... المستحقين - ضع أداة استثناء مناسبة واضبط آخرها", options: ["إلاِ", "خلاُ", "سوىَ", "غيرَ"], answer: 3 },
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "وَمَجدٍ بَنيناهُ فَلَم يَبقَ مِنهُمُ ...مِن ذِكرِهِ إِلا رُسومٌ وَأَطلالُ\nما إعراب كلمة رسوم؟", options: ["نائب فاعل", "خبر", "فاعل", "مفعول به"], answer: 2 },
+{ category: "نحو - الاستثناء", lesson: "istithna", q: "ما في الدار إلا الأهل والأحباب - أعرب كلمة الأهل", options: ["مبتدأ مؤخر", "خبر", "مستثنى", "مفعول به"], answer: 0 },
+        // --- 2. المقصور (نحو) ---
+{ category: "نحو - المقصور", lesson: "maqsur", q: "أي من الكلمات الآتية تعد اسما مقصورا؟", options: ["الدنيا", "القاضي", "الصحراء", "إلى"], answer: 0 },
+{ category: "نحو - المقصور", lesson: "maqsur", q: "عند تثنية كلمة عصا؟", options: ["تظل الألف كما هي", "تقلب الألف ياء", "ترد الألف لأصلها", "تضاف علامات المثنى مباشرة"], answer: 2 },
+{ category: "نحو - المقصور", lesson: "maqsur", q: "المؤمن يسعى لرضا الله ويخشى غضبه حتى يلقاه\n ميز الاسم المقصور من العبارة", options: ["يسعى", "رضا", "يخشى", "حتى"], answer: 1 },
+{ category: "نحو - المقصور", lesson: "maqsur", q: "يفوز المهتدون بالجنة\n بيّن ما حدث من تغيير في المقصور بالعبارة السابقة", options: ["قلبت ألفه واوًا", "رُدت ألفه لأصلها", "بقيت ألفه", "حذفت ألفه"], answer: 3 },
+{ category: "نحو - المقصور", lesson: "maqsur", q: "أنت العليا منزلة\n اجعل الاسم المقصور للمثنى", options: ["العليان", "العليتان", "العلييان", "العليوان"], answer: 2},
+{ category: "نحو - المقصور", lesson: "maqsur", q: "أنت من ....الأخيار \n أكمل العبارة بما يناسب", options: ["المصطفيون", "المصطفين", "المصطفون", "المصطفيين"], answer: 1 },
+{ category: "نحو - المقصور", lesson: "maqsur", q: "كان زلزال 92 من الأحداث .. في مصر\n اجعل الاسم المقصور للجمع المؤنث السالم", options: ["الكبريات", "الكبار", "الكُباري", "الكبيرات"], answer: 0 },
+{ category: "نحو - المقصور", lesson: "maqsur", q: "يحثنا الدين على متابعة خُطى الرسول\n أعرب كلمة الخطى", options: ["مضاف إليه مجرور بكسرة مقدرة", "فاعل مرفوع بالضمة الظاهرة", "مفعول به منصوب بفتحة مقدرة", "مبتدأ مؤخر مرفوع بضمة ظاهرة"], answer: 0 },
+{ category: "نحو - المقصور", lesson: "maqsur", q: "ثن كلمة كبرى", options: ["كبران", "كبيرتان", "كبرتان", "كبريان"], answer: 3 },
+{ category: "نحو - المقصور", lesson: "maqsur", q: "ثن كلمة عُلا", options: ["عليان", "عُلوان", "علوين", "علتان"], answer: 2 },
+{ category: "نحو - المقصور", lesson: "maqsur", q: "ثن كلمة رضا", options: ["رضان", "رضيان", "رضوان", "رضتان"], answer: 2 },
+{ category: "نحو - المقصور", lesson: "maqsur", q: "أنتن الطالبات الأفاضل\n الجملة خطأ وتصويبها", options: ["الفضليون", "الفضليات", "الفاضلات", "الأفضليات"], answer: 1 },
+{ category: "نحو - المقصور", lesson: "maqsur", q: "ثن كلمة مستشفى", options: ["مستشفيتان", "مستشفيان", "مشفيان", "مستشفان"], answer: 1 },
+{ category: "نحو - المقصور", lesson: "maqsur", q: "نحن نقدر الأسمى خلقًا\n اجعل الجملة لجمع المذكر السالم", options: ["الأسميين خلقًا", "الأسمِين خلقا", "الأسمون خلقًا", "الأسميون خلقًا"], answer: 1 },
+{ category: "نحو - المقصور", lesson: "maqsur", q: "حُسنى فتاة مهذبة\n اجعل الجملة لجمع المؤنث السالم", options: ["حسناوات", "حسناءات", "حسنوات", "حسنيات "], answer: 3 },
+{ category: "نحو - المقصور", lesson: "maqsur", q: "اليد العليا خير من اليد السفلي\n الجملة خطأ وتصويبها", options: ["اليدان العلييان خير من اليدين السفليين", "اليدان العلييان خير من اليدين السفلتين", "اليدين العلييين خير من اليدين السفليين", "اليدان العليان خير من اليدين السفلين"], answer: 0 },
+
+        // --- 3. المنقوص (نحو) ---
+        { category: "نحو - المنقوص", lesson: "manqus", q: "أي من الكلمات الآتية تعد اسما منقوصا؟", options: ["الساعي", "الفتى", "السماء", "الذي"], answer: 0 },
+{ category: "نحو - المنقوص", lesson: "manqus", q: "أي من الكلمات الآتية تعد اسما منقوصا؟", options: ["إنشاء", "المياه", "المُرائي", "وطني"], answer: 2},
+{ category: "نحو - المنقوص", lesson: "manqus", q: "اجمع كلمة القاضي جمعًا مذكرًا سالمًا", options: ["القضاة", "القاضيون", "القواضي", "القاضون"], answer: 3},
+{ category: "نحو - المنقوص", lesson: "manqus", q: "حدد الاسم المنقوص مما يلي", options: ["أنت ناءٍ عنا منذ زمن", "السماء لا تمطر ذهبا", "أقدر أولى الأخلاق", "مولد النبي في ربيع الأول"], answer: 0},
+{ category: "نحو - المنقوص", lesson: "manqus", q: "الساعيان إلى الخير محمودان. ميز ما طرأ على المنقوص عند تثنيته", options: ["قلبت ياؤه ألفا", "بقيت ياؤه", "قلبت ياؤه واوًا", "حذفت ياؤه"], answer: 1},
+{ category: "نحو - المنقوص", lesson: "manqus", q: "أنا أرى الحقيقةَ واضحة\n اجعل الفعل اسمًا منقوصًا", options: ["آرٍ", "راءٍ", "آري", "رائي "], answer: 1 },
+{ category: "نحو - المنقوص", lesson: "manqus", q: "إن المهتدين هم المتقون خاشعون لرضا الله\n ميز الاسم المنقوص", options: ["المهتدين", "المتقون", "خاشعون", "رضا "], answer: 0 },
+{ category: "نحو - المنقوص", lesson: "manqus", q: "كن تقيًا وداعٍ إلى الخير\n صوب الخطأ بالعبارة", options: ["وداعيًا", "تقيٌ", "وداعي", "تقيٍ "], answer: 0 },
+{ category: "نحو - المنقوص", lesson: "manqus", q: "كن واعيًا بحقوقك\n اجعل الجملة للمثنى", options: ["كنا واعين", "كونا واعيين", "كونا واعين", "كنا واعيان "], answer: 1 },
+{ category: "نحو - المنقوص", lesson: "manqus", q: "القصر متناهي في العظمة - صوب الخطأ", options: ["منتهَى", "منتهٍ", "متناهيا", "متناهٍ"], answer: 3},
+{ category: "نحو - المنقوص", lesson: "manqus", q: "إني لراجٍ منك خيرًا عاجلا... والنفسُ مولَعة بحب العاجل\n أعرب كلمة لراج", options: ["مجرور بكسرة ظاهرة", "اسم إن منصوب بفتحة مقدرة", "خبر إن مرفوع بضمة مقدرة", "اسم منقوص مجرور بكسرة ظاهرة "], answer: 2 },
+{ category: "نحو - المنقوص", lesson: "manqus", q: "أدعو الله ألا يضيع مسعاك في الخير\n ميز نوع كلمة مسعى", options: ["اسم مفعول", "اسم مقصور", "اسم منقوص", "اسم فاعل "], answer: 1 },
+{ category: "نحو - المنقوص", lesson: "manqus", q: "أنت الأدنى لقلبي\n اجعل الجملة للمثنى المؤنث", options: ["الدنيتان", "الدنيوان", "الدنييان", "الأدنيان"], answer: 2 },
+{ category: "نحو - المنقوص", lesson: "manqus", q: "إن القاصي يعرف قدر مصر ويقدرها الداني مثله\n اجعل الجملة لجمع المذكر السالم", options: ["القاصيين - الدانون", "القاصين- الدانون", "القاصيين - الدانيون", "القاصين- الدانين "], answer: 1 },
+{ category: "نحو - المنقوص", lesson: "manqus", q: "ميز الاسم المنقوص مما يلي", options: ["المُثلى", "بقايا", "حيارى", "نامٍ"], answer: 3},
+{ category: "نحو - المنقوص", lesson: "manqus", q: "ثن كلمة معتدٍ", options: ["المعتدان", "معتديان", "معتدوان", "معتدويان"], answer: 1},
+
+        // --- 4. الممدود (نحو) ---
+        { category: "نحو - الممدود", lesson: "mamdud", q: "أي من الكلمات الآتية تعد اسما ممدودا؟", options: ["الصحراء", "العليا", "الداعي", "ماء"], answer: 0 },
+{ category: "نحو - الممدود", lesson: "mamdud", q: "ثن كلمة سوداء", options: ["سوداوان", "سوداوات", "سوداءان", "سودان"], answer: 0 },
+{ category: "نحو - الممدود", lesson: "mamdud", q: "ثن كلمة سماء", options: ["سماتان", "سماوان", "سماءان", "الثانية والثالثة"], answer: 3 },
+{ category: "نحو - الممدود", lesson: "mamdud", q: "ثن كلمة ابتداء", options: ["ابتدان", "ابتداوان", "ابتداءان", "ابتداءوان"], answer: 2 },
+{ category: "نحو - الممدود", lesson: "mamdud", q: "حدد نوع همزة كلمة احتواء", options: ["أصلية", "منقلبة عن أصل", "همزة قطع", "زائدة للتأنيث"], answer: 1 },
+{ category: "نحو - الممدود", lesson: "mamdud", q: "حدد نوع همزة كلمة إنشاء", options: ["زائدة", "منقلبة عن ياء", "منقلبة عن واو", "أصلية"], answer: 3 },
+{ category: "نحو - الممدود", lesson: "mamdud", q: "عند تثنية كلمة عذراء أو جمعها", options: ["تقلب الهمزة واوًا", "تبقى الهمزة", "تقلب الهمزة ياءً", "تقلب الهمزة تاءً"], answer: 0 },
+{ category: "نحو - الممدود", lesson: "mamdud", q: "عند جمع كلمة قرّاء جمعا مذكرًا سالمًا", options: ["تقلب الهمزة ياءً", "تحذف الهمزة", "تقلب الهمزة واوًا", "تبقى الهمزة"], answer: 3 },
+{ category: "نحو - الممدود", lesson: "mamdud", q: "خلق الله السماوات والأرض\n نوع همزة الممدود في العبارة ", options: ["زائدة", "منقلبة عن واو", "أصلية", "منقلبة عن ياء"], answer: 1 },
+{ category: "نحو - الممدود", lesson: "mamdud", q: "حضر البنّاء مسرعًا ليبدا في إقامة السور\n اجعل الجملة لجمع المذكر السالم", options: ["البنّايون", "البنائيون", "البناوون", "البنائون"], answer: 2 },
+{ category: "نحو - الممدود", lesson: "manqus", q: "الفقراء أول من يدخلون الجنة هم والشهداء والمتقون\n ميز الاسم الممدود", options: ["الفقراء", "المتقون", "الجنة", "الأولى والثالثة"], answer: 0 },
+{ category: "نحو - الممدود", lesson: "manqus", q: "تناويت اللية عشاءً لذيذًا\n اجعل الجملة للمثنى", options: ["عشاوين لذيذان", "عشايين لذيذين", "عشاءين لذيذين", "عشاءوين لذيذين"], answer: 2 },
+{ category: "نحو - الممدود", lesson: "mamdud", q: "تب إلى الله قبل انقضاء العمر\n ميز نوع همزة الممدود ", options: ["أصلية", "منقلبة عن واو", "زائدة للتأنيث", "منقلبة عن ياء"], answer: 3 },
+{ category: "نحو - الممدود", lesson: "mamdud", q: "لا تكونوا .... بالنميمة\n تخير التكملة الصحيحة", options: ["مشايين", "مشاوون", "مشاويْن", "مشائين"], answer: 3 },
+{ category: "نحو - الممدود", lesson: "mamdud", q: "اشتريت سيارة حمراء\n اجعل الجملة للمثنى ", options: ["حمراوين", "حمراءين", "حمراوتين", "حمراءتين"], answer: 0 },
+{ category: "نحو - الممدود", lesson: "mamdud", q: "ما تقلب همزته واوًا فقط", options: ["الامتلاء", "القضاء", "الاعتلاء", "الزرقاء"], answer: 1 },
+
+        // --- 5. الملحق بالمثنى (نحو) ---
+        { category: "نحو - الملحق بالمثنى", lesson: "mulhaq_muthanna", q: "أي مما يلي يعد من الملحقات بالمثنى؟", options: ["كلاهما", "المعلمان", "مدرستان", "الطالبان"], answer: 0 },
+{ category: "نحو - الملحق بالمثنى", lesson: "mulhaq_muthanna", q: "أي مما يلي يعد من الملحقات بالمثنى؟", options: ["كبريان", "اللذان", "حسناوان", "اثنان"], answer: 3 },
+{ category: "نحو - الملحق بالمثنى", lesson: "mulhaq_muthanna", q: "يُلحق بالمثنى كل ما  ", options: ["ما له مفرد من لفظه", "دل على مثنى وليس له مفرد من لفظه", "يدل على المثنى", "ينتهي بألف ونون"], answer: 1 },
+{ category: "نحو - الملحق بالمثنى", lesson: "mulhaq_muthanna", q: "الرجلان كلاهما نشيط - الرجلان كلاهما نشيطان\n أعرب على الترتيب كلمة كلاهما", options: ["توكيد - توكيد", "توكيد - مبتدأ ثان", "مبتدأ ثان - توكيد معنوي", "مبتدأ ثان - مبتدأ ثان"], answer: 2 },
+{ category: "نحو - الملحق بالمثنى", lesson: "mulhaq_muthanna", q: "كلتا عينيك مصابتان\n اجعل كلمة كلتا توكيد وغير ما يلزم", options: ["عيناك كلتيهما مصابتان", "عيناك كلتاهما مصابتان", "عيناك كلتاهما مصابتين", "عينيك كلتيهما مصابتان"], answer: 1 },
+{ category: "نحو - الملحق بالمثنى", lesson: "mulhaq_muthanna", q: "كلتا الصحراوين تمتلئان بالبترول\n كلمة كلتا", options: ["اسم مقصور", "توكيد معنوي", "مبتدأ", "الأولى والثالثة"], answer: 3 },
+{ category: "نحو - الملحق بالمثنى", lesson: "mulhaq_muthanna", q: "الوطنيان كلاهما حريص على اللغة العربية\n أدخل إنّ على الجملة", options: ["إن الوطنيان كلاهما حريصان", "إن الوطنيين كليهما حريص", "إن الوطنيين كلاهما حريص", "إن الوطنيان كليهما حريص"], answer: 2 },
+{ category: "نحو - الملحق بالمثنى", lesson: "mulhaq_muthanna", q: "تحركت اثنتا عشرة سيارة إلى الإستاد\n أعرب كلمة اثنتا ", options: ["فاعل مرفوع بالألف", "فاعل مرفوع بضمة مقدرة", "مفعول به منصوب بفتحة مقدرة", "خبر مرفوع بالألف"], answer: 0 },
+{ category: "نحو - الملحق بالمثنى", lesson: "mulhaq_muthanna", q: "الصلاة والزكاة كلتاهما فرض على كل مسلم\n كلمة كلتاهما علامة إعرابها", options: ["الضمة الظاهرة", "الفتحة المقدرة", "ضمة مقدرة", "الألف"], answer: 3 },
+{ category: "نحو - الملحق بالمثنى", lesson: "mulhaq_muthanna", q: "كلا وكلتا تأخذان حكم المثنى", options: ["إذا كانتا اسمًا مقصورًا", "مطلقا", "إذا اتصلتا بالضمير", "إذا تلاهما مضاف إليه اسم ظاهر"], answer: 2 },
+{ category: "نحو - الملحق بالمثنى", lesson: "mulhaq_muthanna", q: "حضر طالبان اثنان\n كلمة اثنان تُعرب", options: ["تمييز", "نعتا", "حال", "توكيدا معنويا"], answer: 2 },
+{ category: "نحو - الملحق بالمثنى", lesson: "mulhaq_muthanna", q: "كلمة الهرمان لا تعتبر من الملحق بالمثنى لأنها ", options: ["لها مفرد من لفظها", "لا تدل على المثنى", "ليس لها مفرد من لفظها", "كلمة أجنبية"], answer: 0 },
+
+        // --- 6. الملحق بجمع المذكر السالم (نحو) ---
+        { category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "أي مما يلي يعد من الملحقات بجمع المذكر السالم؟", options: ["أولو", "المعلمون", "المهندسين", "العالمون"], answer: 0 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "الحمد لله رب العالمين. أعرب كلمة العالمين", options: ["خبر مرفوع بالضمة المقدرة", "مضاف إليه مجرور بالياء", "مفعول به منصوب بالياء", "نعت مجرور بالياء"], answer: 1 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "ميز الجملة التي تحتوي على ملحق بجمع المذكر السالم", options: ["المشركون هم الأذلون يوم القيامة", "اعطف على المساكين والمحرومين", "انتصر المسلمون في بدر رغم قلتهم", "في سني يوسف عليه السلام مرت مصر بأزمة"], answer: 3 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "ميز الجملة التي تحتوي على ملحق بجمع المذكر السالم ", options: ["أنت ذو كرم بالغ", "يا بني، اتق الله", "أصبح عدد المشتركين خمسين عضوًا", "تتناول الروايات عالمين: الواقع والخيال"], answer: 2 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "ميز الكلمة التي لها جمعان أحدهما ملحق بجمع المذكر السالم ", options: ["ابن", "علم", "اسم", "شمس"], answer: 0 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "إن قلوب ذوي الإيمان أنقى قلوب\n علامة إعراب كلمة ذوي", options: ["مرفوعة بالواو", "مجرورة بالياء", "منصوبة بالياء", "مجرورة بكسرة مقدرة"], answer: 1 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "ما يتقدم بالوطن إلا أهلوه\n أعرب كلمة أهلوه", options: ["خبر مرفوع بالواو", "فاعل مرفوع بالواو", "مستثنى مرفوع بالواو", "بدل مرفوع بالواو"], answer: 1 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "لا ينفع مصر إلا بنوها المخلصون\n ضع سوى بدلا من إلا وغيّر ما يلزم", options: ["سوى بنوها المخلصون", "سوى بنيها المخلصون", "سوى بنوها المخلصين", "سوى بنيها المخلصين"], answer: 3 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "وما المال والأهلون إلا ودائع ... ولابد يومًا أن تُسترَد الدوائع\n كلمة الأهلون", options: ["ملحق بجمع المذكر السالم", "جمع تكسير", "ملحق بالمثنى", "جمع مذكر سالم"], answer: 0 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "لا يقيم العدل إلا أولو الضمائر الحية\n أعرب كلمة أولو", options: ["مستثنى منصوب بفتحة مقدرة", "بدل مرفوع بالواو", "مفعول به منصوب بالواو", "فاعل مرفوع بالواو"], answer: 3 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "ثم انقضت تلك السنون وأهلها...فكأنها وكأنهم أحلام\n ميز الملحق بجمع المذكر السالم من البيت السابق", options: ["أهلها", "أحلام", "السنون", "تلك"], answer: 2 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "ميز ما ليس ملحقًا بجمع المذكر السالم مما يلي", options: ["أرضون", "عابدون", "ذوو", "تسعون"], answer: 1 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "إن قلوب ذوي الإيمان أنقى قلوب علامة ميز لفظًا من ألفاظ العقود", options: ["أولي", "اثنان", "عشرين", "سنون"], answer: 2 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "ميز جملة تحتوي على ملحق بجمع المذكر السالم", options: ["مرت سنوات الجدب", "أنتم أولى الناس بالجائزة", "معي عشرة دنانير", "المال والبنون زينة الحياة الدنيا"], answer: 3 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "اجمع كلمة ذا في جملة بحيث تكون منصوبة", options: ["كرمنا ذوي الخلق", "أنتن ذوات خلق", "إن ذوو الخلق محبوبون", "ليتكم ذوي خلق"], answer: 0 },
+{ category: "نحو - الملحق بجمع المذكر السالم", lesson: "mulhaq_mudhakkar", q: "الملحق بجمع المذكر السالم هو ما", options: ["رفع بالألف ", "ليس له مفرد من لفظه", "له مفرد من لفظه", "دل على جمع الذكور"], answer: 1 },
+
+
+        // --- 7. الملحق بجمع المؤنث السالم (نحو) ---
+        { category: "نحو - الملحق بجمع المؤنث السالم", lesson: "mulhaq_muannath", q: "أي مما يلي يعد من الملحقات بجمع المؤنث السالم؟", options: ["أولات", "الطالبات", "المعلمات", "المدرسات"], answer: 0 },
+{ category: "نحو - الملحق بجمع المؤنث السالم", lesson: "mulhaq_muannath", q: "أي مما يلي يعد من الملحقات بجمع المؤنث السالم؟", options: ["ذوات"," أبيات", "عنايات", "راهبات"], answer: 2 },
+{ category: "نحو - الملحق بجمع المؤنث السالم", lesson: "mulhaq_muannath", q: "ميز الملحق بجمع المؤنث السالم مما يلي", options: ["سِجلات", "عرفات", "الفرات", "ماهرات"], answer: 1 },
+{ category: "نحو - الملحق بجمع المؤنث السالم", lesson: "mulhaq_muannath", q: "صاحبات العلم مكرّمات\n استبدل ملحقا بجمع المؤنث السالم بكلمة صاحبات", options: ["أولات العلم", "ذواتا العلم", "ذوات العلم", "أوليات العلم"], answer: 0 },
+{ category: "نحو - الملحق بجمع المؤنث السالم", lesson: "mulhaq_muannath", q: "خلّد التاريخ أمهات كثيرات\n كلمة أمهات ", options: ["تنصب بالكسرة", "جمع مؤنث سالم", "مفعول به", "جميع ما سبق صحيح"], answer: 3 },
+{ category: "نحو - الملحق بجمع المؤنث السالم", lesson: "mulhaq_muannath", q: "وقف الحجيج على جبل عرفات\n إعراب عرفات ", options: ["مفعول به منصوب بالكسرة", "مضاف إليه مجرور بالفتحة", "نعت مجرور بالفتحة", "مضاف إليه مجرور بالكسرة"], answer: 3 },
+{ category: "نحو - الملحق بجمع المؤنث السالم", lesson: "mulhaq_muannath", q: "سلمت على الطالبة جمالات\n إعراب جمالات ", options: ["بدل مجرور بالكسرة", "مضاف إليه مجرور بالفتحة", "بدل مجرور بالفتحة", "مفعول به منصوب بالكسرة"], answer: 0 },
+{ category: "نحو - الملحق بجمع المؤنث السالم", lesson: "mulhaq_muannath", q: "كلمة واحدة تخالف بقية المجموعة، فما هي؟ ", options: ["أولات", "السادات", "أقوات", "عنايات"], answer: 2 },
+{ category: "نحو - الملحق بجمع المؤنث السالم", lesson: "mulhaq_muannath", q: "إن أولات المروءة مُقدَّرات\n إعراب أولات ", options: ["مفعول به منصوب بالكسرة", "اسم إن منصوب بالكسرة", "اسم إن منصوب بالفتحة", "مبتدأ مرفوع بالضمة"], answer: 1 },
+{ category: "نحو - الملحق بجمع المؤنث السالم", lesson: "mulhaq_muannath", q: "أي من الكلمات التالية يعتبر جمعا مؤنثًا سالمًا قياسيًا؟ ", options: ["أصوات", "حالات", "أبيات", "أقوات"], answer: 1 },
+{ category: "نحو - الملحق بجمع المؤنث السالم", lesson: "mulhaq_muannath", q: "أي من الجمل التالية تتضمن ملحقا بجمع المؤنث السالم؟  ", options: ["صلوات الله وبركاته على المسلمين", "قرأت أبياتًا من الشعر", "حضر بركات مسرعا", "عطيات الله كثيرة لخلقه"], answer: 2 },
+{ category: "نحو - الملحق بجمع المؤنث السالم", lesson: "mulhaq_muannath", q: "أي من الكلمات التالية تنصب بالكسرة؟ ", options: ["أصوات", "السماوات", "أموات", "أقوات"], answer: 1 },
+{ category: "نحو - الملحق بجمع المؤنث السالم", lesson: "mulhaq_muannath", q: "ميز الجملة التي تحتوي على ملحق بجمع المؤنث السالم ", options: ["سعادات يجلس وحده", "اللهم ارزقنا سعادات متوالية", "سعادات حضرن متأخرات", "سعادتك تكمن في حب الناس لك"], answer: 0 },
+
+        // --- 8. الإسناد للضمائر (نحو) ---
+        { category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "عند إسناد الفعل (سعى) إلى واو الجماعة يصبح:", options: ["سعوا", "سعيا", "سعين", "سعت"], answer: 0 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "عند إسناد الفعل (استعان) إلى تاء الفاعل يصبح:", options: ["استعانت", "استعنيت", "استعنت", "الأولى والثانية"], answer: 2 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "هات صيغة المضارع من الفعل (وعد) ثم زنه:", options: ["يوعد - يفعل", "يعود - يعول", "يعد-يفل", "يعد- يعل"], answer: 3 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "ردّي الأمانة لأصحابها\n خاطب بالعبارة جمع الإناث ", options: ["ردّنّ الأمانة", "ردّوا الأمانة", "ارددن الأمانة", "ردّين الأمانة"], answer: 2 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "كن ملتزما بوعدك\n خاطب بالعبارة المثنى ", options: [" كونا ملتزمين", "كن ملتزمين", "كونان ملتزمين", "كنا ملتزمين"], answer: 0},
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "أسند الأمر من الفعل ( وعى) إلى واو الجماعة\n خاطب بالعبارة جمع الإناث ", options: ["اوعوا", "عُوا", "عُون", "وعُوا"], answer: 1 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "أي الجمل التالية صحيحة من حيث الإسناد للضمائر؟", options: ["أيتها الطالبة اوثقي بمعلمك", "أيتها الطالبة ثقي بمعلمك", "أيتها الطالبة ثقين بمعلمك", "أيتها الطالبة اوثقين بمعلمك"], answer: 1 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "أي الجمل التالية صحيح نحويًا ؟ ", options: ["أنتن ترجين النجاح وتسعون إليه", "أنتن ترجوا النجاح وتسعين إليه", "أنتن ترجن النجاح وتسعنّ إليه", "أنتن ترجون النجاح وتسعين إليه"], answer: 3 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "شُدّ على يد أخيك\n خاطب بالعبارة جمع الإناث ", options: ["اشددن", "شدّن", "شدّون", "شدوا"], answer: 0 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "الرجال يرجون الخير والنساء يرجونه\n زن بالترتيب الفعل (يرجو ) في المرتين ", options: ["يفعلن - يفعون", "يفعون - يفعلن", "يفعون - يفعون", "يفعلن - يفعلن"], answer: 1 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "الطالبة صارت متطلعة للعمل\n خاطب بالعبارة جمع الإناث ", options: ["الطالبات صرن متطلعات", "صاروا متطلعات", "صِيرَنّ متطلعات", "اصررن متطلعات"], answer: 0 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "	( ود – يرى ) أسند الفعل الأول إلى تاء الفاعل، والثاني إلى واو الجماعة على الترتيب ", options: ["وددت – يرين", "وددت - يرون", "ودت – يراون", "ودت – يرون"], answer: 1 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "نحن متفائلون\n أدخل الفعل ( أصبح  ) على الجملة السابقة ", options: ["أصبح نحن متفائلين", "أصبحنا متفائلون ", "نحن نصبح متفائلون", "أصبحنا متفائلين"], answer: 3 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "الرجل دعا  إلى الحق\n اجعل الجملة للمثنى المؤنث ", options: ["الفتاتان دعوَا", "الفتاتان دعيَا ", "الفتاتان دعوتا", "الفتاتان دعتا"], answer: 2 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "عاشت أمهات الشهداء محنة شديدة\n بعد تقديم الفاعل على الفعل تصبح الجملة ", options: ["أمهات الشهداء عشن", "أمهات الشهداء عاشوا", "أمهات الشهداء عاشت", "أمهات الشهداء عشوا"], answer: 0 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "الفتيات كن خير عون\n عند إسناد الفعل ( كن ) لنون النسوة  ", options: ["حذف آخره", "حذف أوله ", "حذف وسطه", "فك تضعيفه"], answer: 2 },
+{ category: "نحو - الإسناد للضمائر", lesson: "isnad", q: "اسمُ بأخلاقك في كل موقف\n اجعل الجملة للمثنى ", options: ["اسمون", "اسميا ", "اسموان", "اسموا"], answer: 3 },
+
+        // --- 9. البلاغة (زر واحد) ---
+        { category: "بلاغة", lesson: "balagha", q: "العلم نور — نوع التشبيه في الجملة السابقة:", options: ["بليغ", "مفصل", "مجمل", "تمثيلي"], answer: 0 },
+{ category: "بلاغة", lesson: "balagha", q: "الرياضة كالدواء الشافي — نوع التشبيه في الجملة السابقة:", options: ["بليغ", "مفصل", "مجمل", "تمثيلي"], answer: 1 },
+{ category: "بلاغة", lesson: "balagha", q: "انطلق المتسابق انطلاقة السهم — نوع التشبيه في الجملة السابقة:", options: ["بليغ", "مفصل", "مجمل", "تمثيلي"], answer: 0 },
+{ category: "بلاغة", lesson: "balagha", q: "تضحك الشمس لنا كل صباح — نوع الصورة البيانية في الجملة السابقة:", options: ["بليغ", "استعارة تصريحية", "استعارة مكنية", "تشبيه مجمل"], answer: 2 },
+{ category: "بلاغة", lesson: "balagha", q: "قلّب الرجل كفيه مما رأى — نوع البيان في الجملة السابقة:", options: ["تشبيه بليغ", "كناية عن صفة", "مجاز مرسل", "استعارة مكنية"], answer: 1 },
+{ category: "بلاغة", lesson: "balagha", q: "لا تخشوا الناس واخشونِ — نوع المحسن البديعي في الجملة السابقة:", options: ["سجع", "تصريع", "ازدواج", "طباق بالسلب"], answer: 3 },
+{ category: "بلاغة", lesson: "balagha", q: "لاتقل غير الصدق، ولاتشهد بغير الحق — نوع المحسن البديعي في الجملة السابقة:", options: ["سجع", "تصريع", "حسن تقسيم", "طباق"], answer: 0 },
+{ category: "بلاغة", lesson: "balagha", q: "زرنا البيت الحرام راغبين رضا الله— نوع البيان في الجملة السابقة:", options: ["كناية عن نسبة", "كناية عن صفة", "تصريع", "كناية عن موصوف"], answer: 3 },
+{ category: "بلاغة", lesson: "balagha", q: "أي حبٍ ذاكَ قولي ... يرتدي ثوبَ الأُفول\n نوع المحسن البديعي في الجملة السابقة", options: ["تصريع", "جناس ناقص", "طباق", "سجع"], answer: 0 },
+{ category: "بلاغة", lesson: "balagha", q: " عالج الطبيب جسدي — نوع البيان في الجملة السابقة:", options: ["كناية ", "مجاز مرسل", "تشبيه", "استعارة"], answer: 1 },
+{ category: "بلاغة", lesson: "balagha", q: "  شربت كوب اللبن— نوع البيان في الجملة السابقة:", options: ["كناية ", "تشبيه", "مجاز مرسل ", "استعارة"], answer: 2 },
+{ category: "بلاغة", lesson: "balagha", q: "إن حيًا يهاب أن يلمـــس النـــو   ...   ر كميّتٍ فـــي ظلــــمة الأكفــــــان\n حدد نوع الصورة البيانية في قوله الأكفان", options: ["كناية عن موصوف", "استعارة تصريحية", "تشبيه بليغ", "مجاز مرسل"], answer: 3 },
+{ category: "بلاغة", lesson: "balagha", q: " قطفت من الحديقة عصيرا \n حدد علاقة المجاز المرسل في كلمة عصيرا", options: ["المسببية", "السببية", "باعتبار ما سيكون", "المحلية"], answer: 2 },
+{ category: "بلاغة", lesson: "balagha", q: "ألقى المدير كلمة أمام جميع العاملين \n حدد علاقة المجاز المرسل في كلمة (كلمة)", options: ["الحالّية", "السببية", "المحلية", "الجزئية"], answer: 3 },
+{ category: "بلاغة", lesson: "balagha", q: " إنما نحن في نعيم من الله ...ومن كل حادثٍ في أمان \n حدد علاقة المجاز المرسل في كلمة نعيم", options: ["الحالّية", "الكلية", "المحلية", "الجزئية"], answer: 0 },
+{ category: "بلاغة", lesson: "balagha", q: " له أيادٍ إليّ سابقةٌ... أعُدُّ منها ولا أعددُها \n حدد علاقة المجاز المرسل في كلمة أيادٍ", options: ["الحالّية", "الكلية", "المحلية", "الجزئية"], answer: 0 },
+{ category: "بلاغة", lesson: "balagha", q: " بلادي وإن جارتْ عليّ عزيزةٌ ... وأهلي وإن ضنّوا عليّ كِرام \n حدد علاقة المجاز المرسل في كلمة بلادي", options: ["الحالّية", "الكلية", "المحلية", "الجزئية"], answer: 2 },
+{ category: "بلاغة", lesson: "balagha", q: " سيعلم الجمعُ ممن ضمّ مجلسُنا ...بأنني خيرُ من يسعى به قَدَمُ \n حدد نوع الخيال في آخر قوله ( من يسعى به قدم )", options: ["تشبيه", "كناية عن موصوف", "تشبيه بليغ", "استعارة تصريحية"], answer: 1 },
+{ category: "بلاغة", lesson: "balagha", q: " دقّات قلب المرء قائلة له... إن الحياة دقائق وثوان \n حدد نوع الخيال في مطلع البيت", options: ["استعارة تصريحية", "تشبيه مجمل", "تشبيه تمثيلي", "استعارة مكنية"], answer: 3 },
+{ category: "بلاغة", lesson: "balagha", q: " إن في ثوبكَ الذي المجدُ فيه ... لضياءً يُزْري بكل ضياء \n حدد نوع الخيال في البيت ", options: ["كناية عن نسبة", "تشبيه بليغ", "كناية عن صفة", "مجاز مرسل"], answer: 0},
+{ category: "بلاغة", lesson: "balagha", q: "لا تقهر اليتيم ولا تنهر السائل — نوع المحسن البديعي في الجملة السابقة:", options: ["جناس تام", "طباق إيجاب", "جناس ناقص", "طباق سلب"], answer: 2 },
+{ category: "بلاغة", lesson: "balagha", q: " دائي وأنتِ دواء قلبي والمُنَى... كيف الشفاء وحبك المتملّك؟ \n حدد نوع الخيال في مطلع البيت ", options: ["استعارة مكنية", "كناية عن موصوف", "تشبيه بليغ", "استعارة تصريحية"], answer: 2 },
+{ category: "بلاغة", lesson: "balagha", q: " دائي وأنتِ دواء قلبي والمُنَى... كيف الشفاء وحبك المتملّك؟ \n ما غرض الاستفهام بالبيت؟ ", options: ["التعظيم", "التعجب", "التقرير", "النفي"], answer: 1 },
+{ category: "بلاغة", lesson: "balagha", q: " أ و ليس نزعًا للنهار وصرعةً... للشمس بين مآتم الأضواء؟ \n ما غرض الاستفهام بالبيت؟ ", options: ["التعظيم", "التعجب", "التقرير", "النفي"], answer: 2 },
+{ category: "بلاغة", lesson: "balagha", q: "أنت شريف المقال، كريم النسب، عظيم المكانة — بين الجمل محسن البديعي فحدد نوعه :", options: ["سجع", "تصريع", "ازدواج", "طباق بالسلب"], answer: 2 },
+{ category: "بلاغة", lesson: "balagha", q: "ليت للشباب إيابا، فقد هجم المشيب وكبرَ نابا — نوع المحسن البديعي بين الجملتين:", options: ["جناس ", "تصريع", "ازدواج", "سجع"], answer: 3 },
+
+        // --- 10. متنوع (بقية فروع المنهج: أدب، نصوص، قراءة، إملاء...) ---
+        { category: "متنوع", lesson: "other", q: "من رواد مدرسة الإحياء والبعث الذين أعادوا للشعر العربي روحه؟", options: ["محمود سامي البارودي", "خليل مطران", "إيليا أبو ماضي", "نازك الملائكة"], answer: 0 },
+{ category: "متنوع", lesson: "other", q: "ما نوع الرسائل التي يعبر فيها الكتّاب عن مشاعرهم وتجارب عاشوها؟ :", options: ["الديوانية", "الدينية", "الوصفية", "الإخوانية"], answer: 2 },
+{ category: "متنوع", lesson: "other", q: "ما الاتجاه الأدبي الذي ظهر معاديًا للمجون والزندقة في العصر العباسي؟ :", options: ["النقائض", "الزهد", "المعتزلة", "الزرداشتية"], answer: 1 },
+{ category: "متنوع", lesson: "other", q: "نتج عن المناظرات بين المسلمين وغير المسلمين ظهور  :", options: ["شعر الزهد", "وصف القصور", "مدرستين في النحو", "علم الكلام"], answer: 3 },
+{ category: "متنوع", lesson: "other", q: "قلد العرب الفرس ....... فبنوا القصور :", options: ["أدبيا", " اقتصاديا", "دينيا", "اجتماعيا"], answer: 3 },
+{ category: "متنوع", lesson: "other", q: "   من الموضوعات الشعرية التي تطورت في العصر العباسي :", options: ["الرثاء", " الزهد", "وصف الطبيعة", "الاعتذار"], answer: 2 },
+{ category: "متنوع", lesson: "other", q: "علام اعتمد البارودي لإحياء الشعر العربي؟  :", options: ["التخلي عن كل ما هو قديم", " الثقافة الغربية", "المعارضة", "التجديد والابتكار"], answer: 2 },
+{ category: "متنوع", lesson: "other", q: "اذكر واحدة من تجديدات أحمد شوقي في القصيدة العربية :", options: ["وصف المخترعات", "الشعر الفلسفي", "التأمل في الوجود", "البكاء على الأطلال"], answer: 0 },
+{ category: "متنوع", lesson: "other", q: "كان للحرب العالمية الثانية أثر في :", options: ["معارضة القدماء", "هجر الرومانتيكية", "ضعف الشعر", "الكتابة عن التاريخ"], answer: 1 },
+{ category: "متنوع", lesson: "other", q: "أهدت عبلة عنترة ... يوم سفره إلى الحيرة  :", options: ["كتابًا", "تميمة", "صنما", "خاتما"], answer: 1 },
+{ category: "متنوع", lesson: "other", q: "طلب عمرو بن مالك من عنترة مهرًا غاليًا، فماذا كان؟ :", options: ["وزن عبلة ذهبًا", "سيفا من بلاد الحيرة", "حصانه الأبجر", "ألف من النوق العصافير"], answer: 3 },
+{ category: "متنوع", lesson: "other", q: "استضاف .... عنترة في الحيرة بأمر من الملك النعمان :", options: ["أبو الحارث", "النابغة الذبياني", "وزير الملك", "بسطام بن قيس"], answer: 0 },
+{ category: "متنوع", lesson: "other", q: "شعر عنترة عند الملك النعمان بالـ .... رغم الثراء          :", options: ["نسيان لعبس وعبلة", "الغرور", "الرق", "السيادة"], answer: 2 },
+
+      ];
+
+      // 2) أسئلة السرعة (للحسم عند التعادل — عامة على أي شيء في المنهج)
+      const SPEED_QUESTIONS = [
+        { q: "اللغة العربية كنز لا يهتم صاحبه به_ حدد نوع الصورة البيانية", a: "تشبيه بليغ" },
+        { q: "في أي لون بياني يتم حذف المشبه؟.", a: "الاستعارة التصريحية." },
+{ q: "إلى أين سافر عنترة ليأتي بمهر عبلة؟.", a: "الحيرة." },
+{ q: "ما اداة الاستثناء التي تعرب بعلامات مقدرة؟.", a: "سوى." },
+{ q: "ما الغرض الشعري الجديد الذي ظهر في العصر العباسي؟.", a: "وصف الدور والقصور واللهو." },
+{ q: "من كان أشهر كاتب في عصر صلاح الدين الأيوبي؟.", a: "العماد الأصفهاني." },
+{ q: "اذكر مظهرًا يدل على تطور الثقافة الدينية في العصر العباسي؟.", a: "تفسير القرآن أو جمع صحاح الحديث الشريف." },
+{ q: "ما اسم المدرسة التي تخلى شعراؤها عن الوزن والقافية واكتفوا بالتفعيلة؟.", a: "المدرسة الواقعية." },
+
+      ];
+
+      // 3) تقسيم بنك الدروس تلقائياً بناءً على حقل lesson
+      const LESSON_BANKS = {
+        istithna: QUESTIONS.filter((item) => item.lesson === "istithna"),
+        maqsur: QUESTIONS.filter((item) => item.lesson === "maqsur"),
+        manqus: QUESTIONS.filter((item) => item.lesson === "manqus"),
+        mamdud: QUESTIONS.filter((item) => item.lesson === "mamdud"),
+        mulhaq_muthanna: QUESTIONS.filter((item) => item.lesson === "mulhaq_muthanna"),
+        mulhaq_mudhakkar: QUESTIONS.filter((item) => item.lesson === "mulhaq_mudhakkar"),
+        mulhaq_muannath: QUESTIONS.filter((item) => item.lesson === "mulhaq_muannath"),
+        isnad: QUESTIONS.filter((item) => item.lesson === "isnad"),
+        balagha: QUESTIONS.filter((item) => item.lesson === "balagha"),
+        other: QUESTIONS.filter((item) => item.lesson === "other"),
+        all: QUESTIONS.filter((item) => item.lesson === "other")
+      };
+
+      const LETTERS = ["أ", "ب", "ج", "د"];
+      const QUESTION_SECONDS = 45;
+      const QUESTIONS_PER_GAME = 8; // يعرض فقط 8 أسئلة عشوائية في كل جولة
+      const MAX_STEPS = 4;
+      const STEP_PX = 35;
+
+      function shuffleArray(list) {
+        const arr = list.slice();
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function buildQuestionDeck(sourceQuestions, randomize, limit) {
+        const pool = Array.isArray(sourceQuestions) && sourceQuestions.length ? sourceQuestions : QUESTIONS;
+        const ordered = randomize ? shuffleArray(pool) : pool.slice();
+        const picked = typeof limit === "number" ? ordered.slice(0, limit) : ordered;
+        return picked.map((item) => ({ ...item, options: (item.options || []).slice() }));
+      }
+
+      let currentLessonKey = "all";
+      let shuffleEnabled = true;
+      let activeQuestions = buildQuestionDeck(QUESTIONS, shuffleEnabled, QUESTIONS_PER_GAME);
+      let activeSpeedQuestions = shuffleEnabled ? shuffleArray(SPEED_QUESTIONS) : SPEED_QUESTIONS.slice();
+      let position = 0, currentQ = 0, speedIdx = 0, isSpeedMode = false;
+      let timeLeft = QUESTION_SECONDS, timerId = null, gameOver = false, soundEnabled = true, audioCtx = null;
+
+      const questionBoxEl = document.getElementById("questionBox");
+      const busesGroup = document.getElementById("busesGroup");
+      const busGirls = document.getElementById("busGirls");
+      const busBoys = document.getElementById("busBoys");
+      const statusEl = document.getElementById("bgStatus");
+      const qCounterEl = document.getElementById("qCounter");
+      const qCategoryEl = document.getElementById("qCategory");
+      const speedHintEl = document.getElementById("speedHint");
+      const questionTextEl = document.getElementById("questionText");
+      const optionsGridEl = document.getElementById("optionsGrid");
+      const speedAnswerBoxEl = document.getElementById("speedAnswerBox");
+      const timerBadgeEl = document.getElementById("timerBadge");
+      const timerBarEl = document.getElementById("timerBar");
+      const timeoutNoteEl = document.getElementById("timeoutNote");
+      const btnReveal = document.getElementById("btnReveal");
+      const btnBoys = document.getElementById("btnBoysPush");
+      const btnGirls = document.getElementById("btnGirlsPush");
+      const btnSpeedQ = document.getElementById("btnSpeedQ");
+      const btnNextQ = document.getElementById("btnNextQ");
+      const btnShuffle = document.getElementById("btnShuffle");
+      const soundToggle = document.getElementById("soundToggle");
+
+      function setBusScreens(showGame) {
+        const selectScreen = document.getElementById("busLessonSelectScreen");
+        const container = document.getElementById("busGameContainer");
+        if (selectScreen) selectScreen.style.setProperty("display", showGame ? "none" : "block", "important");
+        if (container) container.style.setProperty("display", showGame ? "flex" : "none", "important");
+      }
+
+      function buildRoundQuestions(lessonKey) {
+        const source = LESSON_BANKS[lessonKey] && LESSON_BANKS[lessonKey].length
+          ? LESSON_BANKS[lessonKey]
+          : QUESTIONS;
+        activeQuestions = buildQuestionDeck(source, shuffleEnabled, QUESTIONS_PER_GAME);
+        activeSpeedQuestions = shuffleEnabled ? shuffleArray(SPEED_QUESTIONS) : SPEED_QUESTIONS.slice();
+      }
+
+      function resetBusRoundState() {
+        window.busStopTimer(false);
+        position = 0; currentQ = 0; speedIdx = 0; isSpeedMode = false; gameOver = false; timeLeft = QUESTION_SECONDS;
+        if (busGirls) busGirls.classList.remove("fall-left");
+        if (busBoys) busBoys.classList.remove("fall-right");
+        if (timeoutNoteEl) timeoutNoteEl.style.display = "none";
+        if (speedAnswerBoxEl) { speedAnswerBoxEl.style.display = "none"; speedAnswerBoxEl.textContent = ""; }
+        setButtonsDisabled(false);
+      }
+
+      window.busShowLessonScreen = function () {
+        window.busStopTimer(false);
+        setBusScreens(false);
+      };
+      window.busBackToLessons = window.busShowLessonScreen;
+
+      window.busStartLesson = function (lessonKey) {
+        currentLessonKey = LESSON_BANKS[lessonKey] ? lessonKey : "all";
+        resetBusRoundState();
+        buildRoundQuestions(currentLessonKey);
+        setBusScreens(true);
+        window.busRenderQuestion();
+        window.busUpdateView();
+      };
+
+      function getAudioContext() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      }
+      function playTone(type, f1, f2, dur, vol) {
+        if (!soundEnabled) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(f1, ctx.currentTime);
+        if (f2) osc.frequency.exponentialRampToValueAtTime(f2, ctx.currentTime + dur);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur + 0.02);
+        osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + dur + 0.03);
+      }
+
+      window.busStopTimer = function (freezeUI = false) {
+        if (timerId) { clearInterval(timerId); timerId = null; }
+        if (freezeUI && timerBadgeEl && timerBarEl) {
+          timerBadgeEl.classList.remove("warning", "danger");
+          timerBadgeEl.classList.add("stopped");
+          timerBadgeEl.textContent = `⏸ ${timeLeft} ث`;
+          timerBarEl.style.transition = "none";
+          timerBarEl.style.background = "#64748b";
+        }
+      };
+
+      function updateTimerUI() {
+        timerBadgeEl.textContent = `⏱ ${timeLeft} ث`;
+        timerBarEl.style.width = `${Math.max(0, (timeLeft / QUESTION_SECONDS) * 100)}%`;
+        timerBadgeEl.classList.remove("warning", "danger", "stopped");
+        if (timeLeft <= 5) { timerBadgeEl.classList.add("danger"); timerBarEl.style.background = "#dc2626"; }
+        else if (timeLeft <= 10) { timerBadgeEl.classList.add("warning"); timerBarEl.style.background = "#f59e0b"; }
+        else { timerBarEl.style.background = "#0d9488"; }
+      }
+
+      function startTimer() {
+        window.busStopTimer(false);
+        if (gameOver || (!isSpeedMode && currentQ >= activeQuestions.length)) return;
+        timeLeft = QUESTION_SECONDS;
+        timeoutNoteEl.style.display = "none";
+        timerBarEl.style.transition = "width 1s linear, background 0.2s ease";
+        updateTimerUI();
+        timerId = setInterval(() => {
+          timeLeft -= 1;
+          updateTimerUI();
+          if (timeLeft <= 0) {
+            window.busStopTimer(false);
+            timeoutNoteEl.style.display = "inline";
+            playTone("square", 520, 390, 0.25, 0.06);
+            window.busRevealCorrect();
+          }
+        }, 1000);
+      }
+
+      window.busRenderQuestion = function () {
+        isSpeedMode = false;
+        questionBoxEl.classList.remove("speed-mode");
+        qCategoryEl.classList.remove("speed-cat");
+        speedHintEl.style.display = "none";
+        speedAnswerBoxEl.style.display = "none";
+        optionsGridEl.innerHTML = "";
+        timeoutNoteEl.style.display = "none";
+
+        if (!activeQuestions.length) {
+          window.busStopTimer(false);
+          qCounterEl.textContent = "0 / 0";
+          qCategoryEl.textContent = "تنبيه";
+          questionTextEl.textContent = "أضف أسئلة داخل مصفوفة QUESTIONS أولاً لبدء الجولة.";
+          btnReveal.style.display = "none";
+          return;
+        }
+
+        if (currentQ < activeQuestions.length) {
+          const item = activeQuestions[currentQ];
+          qCounterEl.textContent = `السؤال ${currentQ + 1} / ${activeQuestions.length}`;
+          qCategoryEl.textContent = item.category || "عام";
+          qCategoryEl.style.display = "inline-block";
+          questionTextEl.textContent = item.q;
+          btnReveal.style.display = "inline-block";
+          btnReveal.textContent = "إظهار الإجابة الصحيحة";
+          item.options.forEach((opt, idx) => {
+            const btn = document.createElement("button");
+            btn.type = "button"; btn.className = "option-btn";
+            btn.innerHTML = `<span class="opt-letter">${LETTERS[idx]}</span><span>${opt}</span>`;
+            btn.onclick = () => selectOption(idx, btn);
+            optionsGridEl.appendChild(btn);
+          });
+          startTimer();
+        } else {
+          window.busStopTimer(false);
+          qCounterEl.textContent = `انتهت الأسئلة (${activeQuestions.length} / ${activeQuestions.length})`;
+          qCategoryEl.style.display = "inline-block";
+          qCategoryEl.classList.add("speed-cat");
+          qCategoryEl.textContent = "تعادل مؤقت — مطلوب الحسم!";
+          questionTextEl.textContent = "نجا الفريقان حتى النهاية! اضغط على «⚡ سؤال السرعة» لحسم الفائز.";
+          btnReveal.style.display = "none";
+          timerBadgeEl.textContent = "⏱ 0 ث";
+          timerBarEl.style.width = "0%";
+          statusEl.textContent = "نجا الفريقان — اضغط «سؤال السرعة» للحسم!";
+        }
+      };
+
+      window.busStartSpeedQuestion = function () {
+        if (gameOver) return;
+        window.busStopTimer(false); isSpeedMode = true;
+        playTone("triangle", 523, 659, 0.2, 0.12);
+        const item = activeSpeedQuestions.length
+          ? activeSpeedQuestions[speedIdx % activeSpeedQuestions.length]
+          : { q: "سؤال حسم مفتوح يطرحه المعلم شفهيًا.", a: "تُمنح النقطة لأسرع إجابة صحيحة." };
+        speedIdx += 1;
+        questionBoxEl.classList.add("speed-mode");
+        qCategoryEl.classList.add("speed-cat");
+        qCategoryEl.textContent = "⚡ سؤال السرعة (مفتوح)";
+        speedHintEl.style.display = "block";
+        qCounterEl.textContent = "جولة الحسم النهائي";
+        questionTextEl.textContent = item.q;
+        optionsGridEl.innerHTML = "";
+        speedAnswerBoxEl.textContent = `الإجابة النموذجية: ${item.a}`;
+        speedAnswerBoxEl.style.display = "none";
+        btnReveal.style.display = "inline-block";
+        btnReveal.textContent = "إظهار الإجابة النموذجية";
+        statusEl.textContent = "⚡ الحسم! اضغط زر الفريق الفائز لإسقاط الخصم فوراً.";
+        btnBoys.disabled = false; btnGirls.disabled = false;
+        startTimer();
+      };
+
+      function selectOption(chosenIdx, clickedBtn) {
+        if (gameOver || isSpeedMode || currentQ >= activeQuestions.length) return;
+        window.busStopTimer(true);
+        const correctIdx = activeQuestions[currentQ].answer;
+        optionsGridEl.querySelectorAll(".option-btn").forEach((b, idx) => { b.disabled = true; if (idx === correctIdx) b.classList.add("correct"); });
+        if (chosenIdx !== correctIdx) clickedBtn.classList.add("wrong");
+      }
+
+      window.busRevealCorrect = function () {
+        window.busStopTimer(timeLeft > 0);
+        if (isSpeedMode) { speedAnswerBoxEl.style.display = "block"; return; }
+        if (currentQ >= activeQuestions.length) return;
+        const correctIdx = activeQuestions[currentQ].answer;
+        optionsGridEl.querySelectorAll(".option-btn").forEach((b, idx) => { b.disabled = true; if (idx === correctIdx) b.classList.add("correct"); });
+      };
+
+      function setButtonsDisabled(disabled) {
+        btnBoys.disabled = disabled; btnGirls.disabled = disabled; btnSpeedQ.disabled = disabled; btnNextQ.disabled = disabled;
+      }
+
+      window.busUpdateView = function () {
+        busesGroup.style.transform = `translateX(${position * STEP_PX}px)`;
+        if (position <= -MAX_STEPS) {
+          gameOver = true; window.busStopTimer(false); busGirls.classList.add("fall-left");
+          statusEl.textContent = "🎉 فاز فريق الأولاد! سقطت حافلة البنات."; setButtonsDisabled(true); playTone("sawtooth", 340, 75, 0.65, 0.12);
+        } else if (position >= MAX_STEPS) {
+          gameOver = true; window.busStopTimer(false); busBoys.classList.add("fall-right");
+          statusEl.textContent = "🎉 فاز فريق البنات! سقطت حافلة الأولاد."; setButtonsDisabled(true); playTone("sawtooth", 340, 75, 0.65, 0.12);
+        } else if (position === 0) statusEl.textContent = "التوازن في المنتصف — جاهزون!";
+        else if (position < 0) statusEl.textContent = `الأولاد يتقدمون (${Math.abs(position)} / ${MAX_STEPS})`;
+        else statusEl.textContent = `البنات يتقدمن (${position} / ${MAX_STEPS})`;
+      };
+
+      window.busPush = function (dir) {
+        if (gameOver) return;
+        window.busStopTimer(false);
+        if (isSpeedMode) { position = dir < 0 ? -MAX_STEPS : MAX_STEPS; window.busUpdateView(); return; }
+        playTone("triangle", 240, 420, 0.14, 0.14);
+        position += dir; currentQ += 1; window.busRenderQuestion(); window.busUpdateView();
+      };
+
+      window.busSkipQuestion = function () {
+        if (gameOver) return;
+        if (isSpeedMode) { window.busStartSpeedQuestion(); return; }
+        window.busStopTimer(false); currentQ += 1; window.busRenderQuestion(); window.busUpdateView();
+      };
+
+      window.busToggleSound = function () {
+        soundEnabled = !soundEnabled;
+        soundToggle.textContent = soundEnabled ? "🔊 الصوت: يعمل" : "🔇 الصوت: مكتوم";
+      };
+
+      window.busToggleShuffleMode = function () {
+        shuffleEnabled = !shuffleEnabled;
+        btnShuffle.textContent = shuffleEnabled ? "🔀 العشوائية: مفعلة" : "🔀 العشوائية: متوقفة";
+        window.busReset();
+      };
+
+      window.busReset = function () {
+        resetBusRoundState();
+        buildRoundQuestions(currentLessonKey);
+        window.busRenderQuestion();
+        window.busUpdateView();
+      };
+    })();
+
+    // === الصورة المقطعة ===
+    const PUZZLE_TOTAL_TILES = 15;
+    let puzzleRevealedTiles = Array(PUZZLE_TOTAL_TILES).fill(false), puzzleSecretStudentIdx = null, puzzleSecretRevealed = false;
+    const puzzleSessionUsedByClass = {}, puzzleSessionDateKey = todayKey();
+    function getSessionUsedSet(cls) { const k = `${puzzleSessionDateKey}__${cls}`; return (puzzleSessionUsedByClass[k] ||= new Set()); }
+    function compressPhotoFile(file, callback) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxSide = 320; let w = img.width, h = img.height;
+          if (w > h && w > maxSide) { h = Math.round((h * maxSide) / w); w = maxSide; } else if (h >= w && h > maxSide) { w = Math.round((w * maxSide) / h); h = maxSide; }
+          const canvas = document.createElement("canvas"); canvas.width = w; canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h); callback(canvas.toDataURL("image/jpeg", 0.78));
+        };
+        img.src = String(reader.result || "");
+      };
+      reader.readAsDataURL(file);
+    }
+    function openPhotosModal() {
+      ensureClass(currentClass); const d = db[currentClass];
+      document.getElementById("photosModalTitle").textContent = `صور طلاب الفصل — ${currentClass}`;
+      const grid = document.getElementById("puzzleRosterGrid"); grid.innerHTML = "";
+      for (let i = 1; i <= d.total; i++) {
+        const name = (d.names[i - 1] || "").trim() || `طالب رقم ${i}`, photo = d.photos[i] || "";
+        const item = document.createElement("div"); item.className = "pz-roster-item";
+        item.innerHTML = `${photo ? `<img class="pz-roster-thumb" src="${photo}" alt="${name}" />` : `<div class="pz-roster-thumb">${i}</div>`}<div class="pz-roster-meta"><div class="pz-roster-name">${i}. ${name}</div><div class="pz-roster-actions"><label class="pz-mini-btn" style="cursor:pointer;">رفع صورة<input type="file" accept="image/*" style="display:none;" onchange="setStudentPhoto(${i}, event)" /></label><button type="button" class="pz-mini-btn purple" onclick="loadStudentIntoPuzzle(${i}, true)">اختيار سري</button>${photo ? `<button type="button" class="pz-mini-btn gray" onclick="clearStudentPhoto(${i})">حذف</button>` : ""}</div></div>`;
+        grid.appendChild(item);
+      }
+      document.getElementById("photosModal").classList.add("open");
+    }
+    function closePhotosModal() { document.getElementById("photosModal").classList.remove("open"); }
+    function setStudentPhoto(idx, event) { const file = event.target.files?.[0]; if (!file) return; ensureClass(currentClass); compressPhotoFile(file, (u) => { db[currentClass].photos[idx] = u; save(); openPhotosModal(); }); }
+    function clearStudentPhoto(idx) { ensureClass(currentClass); delete db[currentClass].photos[idx]; save(); openPhotosModal(); }
+    function loadStudentIntoPuzzle(idx, silentMode) {
+      ensureClass(currentClass); const photo = db[currentClass].photos[idx]; if (!photo) return false;
+      getSessionUsedSet(currentClass).add(idx); puzzleSecretStudentIdx = idx; puzzleSecretRevealed = !silentMode;
+      const img = document.getElementById("puzzleImg"); img.src = photo; img.style.display = "block";
+      document.getElementById("puzzlePlaceholder").style.display = "none"; resetPuzzleTiles(); closePhotosModal();
+      document.getElementById("puzzleFloat").classList.add("open"); return true;
+    }
+    function pickBlindPuzzleStudent() {
+      ensureClass(currentClass); const d = db[currentClass], withPhotos = [];
+      for (let i = 1; i <= d.total; i++) if (d.photos[i]) withPhotos.push(i);
+      if (!withPhotos.length) return alert("لا توجد صور محفوظة لهذا الفصل بعد.");
+      const used = getSessionUsedSet(currentClass);
+      let candidates = withPhotos.filter((x) => !used.has(x));
+      if (!candidates.length) { used.clear(); candidates = withPhotos.length > 1 ? withPhotos.filter((x) => x !== puzzleSecretStudentIdx) : withPhotos; }
+      loadStudentIntoPuzzle(candidates[Math.floor(Math.random() * candidates.length)], true);
+    }
+    function initPuzzleTiles() {
+      const container = document.getElementById("puzzleTiles"); if (!container) return; container.innerHTML = "";
+      for (let i = 0; i < PUZZLE_TOTAL_TILES; i++) {
+        const btn = document.createElement("button"); btn.type = "button"; btn.className = "pz-tile" + (puzzleRevealedTiles[i] ? " revealed" : "");
+        btn.textContent = String(i + 1); btn.onclick = () => revealPuzzleTile(i); container.appendChild(btn);
+      }
+      updatePuzzleStatus();
+    }
+    function updatePuzzleStatus() {
+      const left = puzzleRevealedTiles.filter((v) => !v).length, el = document.getElementById("puzzleStatus");
+      if (el) el.textContent = `المربعات المغلقة: ${left} / ${PUZZLE_TOTAL_TILES}`;
+    }
+    function populatePuzzleStudents() {
+      ensureClass(currentClass); const d = db[currentClass], sel = document.getElementById("puzzleStudentSelect"); if (!sel) return;
+      const prev = sel.value; sel.innerHTML = "";
+      for (let i = 1; i <= d.total; i++) { const opt = document.createElement("option"); opt.value = String(i); opt.textContent = d.names[i - 1] ? `${i}. ${formatShortName(d.names[i - 1], i)}` : `طالب رقم ${i}`; sel.appendChild(opt); }
+      if (prev) sel.value = prev;
+    }
+    function togglePuzzleFloat() { const box = document.getElementById("puzzleFloat"); const willOpen = !box.classList.contains("open"); box.classList.toggle("open", willOpen); if (willOpen) { initPuzzleTiles(); populatePuzzleStudents(); } }
+    function closePuzzleFloat() { document.getElementById("puzzleFloat").classList.remove("open"); }
+    function togglePuzzleMinimize() { document.getElementById("puzzleFloat").classList.toggle("minimized"); }
+    function revealPuzzleTile(idx) { puzzleRevealedTiles[idx] = true; initPuzzleTiles(); }
+    function revealNextPuzzleTile() { const idx = puzzleRevealedTiles.findIndex((v) => !v); if (idx !== -1) revealPuzzleTile(idx); }
+    function resetPuzzleTiles() { puzzleRevealedTiles = Array(PUZZLE_TOTAL_TILES).fill(false); initPuzzleTiles(); }
+    function awardPuzzleWinner() {
+      const idx = parseInt(document.getElementById("puzzleStudentSelect").value, 10); if (!idx) return;
+      ensureClass(currentClass); db[currentClass].counts[idx] = (db[currentClass].counts[idx] || 0) + 20; lastStudent = idx; save(); render();
+      puzzleRevealedTiles = Array(PUZZLE_TOTAL_TILES).fill(true); initPuzzleTiles();
+    }
+    document.addEventListener("keydown", (e) => { if (e.altKey && e.shiftKey && e.key.toLowerCase() === "p") { e.preventDefault(); pickBlindPuzzleStudent(); } });
+    (function enablePuzzleDrag() {
+      const handle = document.getElementById("puzzleDragHandle"), box = document.getElementById("puzzleFloat"); if (!handle || !box) return;
+      let dragging = false, sx = 0, sy = 0, ol = 0, ot = 0;
+      handle.addEventListener("mousedown", (e) => { if (e.target.closest("button")) return; dragging = true; const r = box.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ol = r.left; ot = r.top; });
+      document.addEventListener("mousemove", (e) => { if (!dragging) return; box.style.left = Math.max(8, Math.min(window.innerWidth - box.offsetWidth - 8, ol + e.clientX - sx)) + "px"; box.style.top = Math.max(8, Math.min(window.innerHeight - box.offsetHeight - 8, ot + e.clientY - sy)) + "px"; });
+      document.addEventListener("mouseup", () => { dragging = false; });
+    })();
+    const _origRenderForPuzzle = render;
+    render = function () { _origRenderForPuzzle(); populatePuzzleStudents(); };
+    initPuzzleTiles(); populatePuzzleStudents();
+
+    // === الشهادة ===
+    let currentCertStudentIdx = null;
+    function openCertificateModal() {
+      ensureClass(currentClass); const d = db[currentClass];
+      currentCertStudentIdx = lastKingAward?.students?.[0] || 1;
+      document.getElementById("certStudentInput").value = (d.names[currentCertStudentIdx - 1] || "").trim() || `طالب رقم ${currentCertStudentIdx}`;
+      drawCertificateCanvas(); document.getElementById("certModal").classList.add("open");
+    }
+    function closeCertificateModal() { document.getElementById("certModal").classList.remove("open"); }
+    function drawCertificateCanvas() {
+      const canvas = document.getElementById("certCanvas"); if (!canvas) return;
+      const ctx = canvas.getContext("2d"), w = canvas.width, h = canvas.height;
+      const studentName = (document.getElementById("certStudentInput").value || "").trim() || "نجم الأسبوع";
+      const teacherName = (document.getElementById("certTeacherInput").value || "").trim() || "أ/ أحمد القطان";
+      const bg = ctx.createLinearGradient(0, 0, w, h); bg.addColorStop(0, "#fffbeb"); bg.addColorStop(1, "#fef3c7");
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#b45309"; ctx.lineWidth = 10; ctx.strokeRect(36, 36, w - 72, h - 72);
+      ctx.fillStyle = "#0f172a"; ctx.textAlign = "center"; ctx.font = "bold 54px Tahoma, Arial, sans-serif"; ctx.fillText("شهادة شكر وتقدير", w / 2, 175);
+      ctx.fillStyle = "#b45309"; ctx.font = "bold 28px Tahoma, Arial, sans-serif"; ctx.fillText(`نجم الأسبوع — الفصل: ${currentClass}`, w / 2, 235);
+      ctx.fillStyle = "#1e1b4b"; ctx.font = "bold 62px Tahoma, Arial, sans-serif"; ctx.fillText(studentName, w / 2, 420);
+      ctx.fillStyle = "#0f172a"; ctx.font = "bold 24px Tahoma, Arial, sans-serif"; ctx.fillText(teacherName, 310, 695); ctx.fillText(todayKey(), 890, 695);
+    }
+    function downloadCertificatePng() {
+      drawCertificateCanvas();
+      const a = document.createElement("a");
+      a.href = document.getElementById("certCanvas").toDataURL("image/png");
+      a.download = `certificate_${currentClass}_${todayKey()}.png`; a.click();
+    }
+
+    // === ريموت الموبايل (PeerJS) ===
+    const DEFAULT_REMOTE_BASE_URL = "https://kattan00.github.io/teacher.bag/";
+    let hostPeer = null, hostConns = [], hostRoomId = "", remotePeer = null, remoteConn = null, remoteStep = 50, remoteRoster = { cls: "10Z", total: 40, names: [], counts: {} };
+    function getBaseUrlNoQuery() {
+      const raw = window.location.origin && window.location.origin !== "null" ? (window.location.origin + window.location.pathname) : window.location.href.split("?")[0];
+      return (!raw || raw.startsWith("file://")) ? DEFAULT_REMOTE_BASE_URL : raw;
+    }
+    function openRemoteModal() { document.getElementById("remoteModal").classList.add("open"); if (!hostPeer) initHostPeer(); else updateRemoteLinkUI(); }
+    function closeRemoteModal() { document.getElementById("remoteModal").classList.remove("open"); }
+    function renderRemoteQrCode(url) {
+      const qrEl = document.getElementById("remoteQrCode"); if (!qrEl) return; qrEl.innerHTML = "";
+      const targetUrl = (!url || url.startsWith("file://")) ? `${DEFAULT_REMOTE_BASE_URL}?remote=1&room=${encodeURIComponent(hostRoomId || "")}` : url;
+      if (typeof QRCode !== "undefined") new QRCode(qrEl, { text: targetUrl, width: 184, height: 184, colorDark: "#0f172a", colorLight: "#ffffff" });
+    }
+    function updateRemoteLinkUI() {
+      document.getElementById("hostRoomCode").value = hostRoomId || "";
+      const base = getBaseUrlNoQuery(), sep = base.includes("?") ? "&" : "?", fullUrl = `${base}${sep}remote=1&room=${encodeURIComponent(hostRoomId)}`;
+      document.getElementById("remoteLinkBox").value = fullUrl; renderRemoteQrCode(fullUrl);
+    }
+    function copyRemoteLink() { const box = document.getElementById("remoteLinkBox"); box.select(); navigator.clipboard?.writeText(box.value).catch(() => {}); }
+    function buildRosterPayload() { ensureClass(currentClass); const d = db[currentClass]; return { type: "ROSTER", cls: currentClass, total: d.total, names: d.names.slice(0, d.total), counts: d.counts }; }
+    function broadcastRoster() { const p = buildRosterPayload(); hostConns.forEach((c) => { if (c?.open) c.send(p); }); }
+    function initHostPeer() {
+      if (typeof Peer === "undefined") return;
+      hostRoomId = String(Math.floor(100000 + Math.random() * 900000)); updateRemoteLinkUI();
+      hostPeer = new Peer(hostRoomId);
+      hostPeer.on("open", () => { document.getElementById("hostPeerStatus").textContent = "الغرفة جاهزة"; document.getElementById("remoteBtn")?.classList.add("connected"); });
+      hostPeer.on("connection", (conn) => { hostConns.push(conn); conn.on("open", () => conn.send(buildRosterPayload())); conn.on("data", (msg) => handleRemoteCommand(msg)); });
+    }
+    function disconnectHostPeer() { hostConns.forEach((c) => { try { c.close(); } catch (e) {} }); hostConns = []; if (hostPeer) { try { hostPeer.destroy(); } catch (e) {} hostPeer = null; } document.getElementById("remoteBtn")?.classList.remove("connected"); }
+    function handleRemoteCommand(msg) {
+            if (typeof msg?.type === "string" && msg.type.startsWith("PENALTY_") && typeof window.handlePenaltyRemoteCommand === "function") {
+        window.handlePenaltyRemoteCommand(msg);
+        return;
+      }
+      if (!msg?.type) return; ensureClass(currentClass); const d = db[currentClass];
+      if (msg.type === "SET_CLASS") {
+        currentClass = msg.cls;
+        const sel = document.getElementById("classSelect");
+        if (sel) sel.value = msg.cls;
+        switchClass();
+      }
+      else if (msg.type === "SCORE_ADD") { const idx = Number(msg.idx); if (idx >= 1 && idx <= d.total) { d.counts[idx] = (d.counts[idx] || 0) + Number(msg.delta || 50); lastStudent = idx; save(); render(); } }
+      else if (msg.type === "STAGE_PDF") returnToPdfView();
+      else if (msg.type === "STAGE_GAME") openBusGame();
+      else if (msg.type === "STAGE_MYSTERY") openMysteryStage();
+      else if (msg.type === "STAGE_SURPRISE") openSurpriseStage();
+      else if (msg.type === "PUZZLE_TOGGLE") togglePuzzleFloat();
+      else if (msg.type === "PUZZLE_BLIND") pickBlindPuzzleStudent();
+      else if (msg.type === "PUZZLE_REVEAL") revealNextPuzzleTile();
+      else if (msg.type === "SIDEBAR_TOGGLE") toggleSidebar();
+      else if (msg.type === "KING_DECLARE") declareKingOfToday();
+      else if (msg.type === "CERT_OPEN") openCertificateModal();
+      else if (msg.type === "BUS_PUSH") window.busPush(Number(msg.dir || 1));
+      else if (msg.type === "BUS_SPEED") window.busStartSpeedQuestion();
+      else if (msg.type === "BUS_REVEAL") window.busRevealCorrect();
+      else if (msg.type === "BUS_NEXT") window.busSkipQuestion();
+      else if (msg.type === "BUS_RESET") window.busReset();
+      broadcastRoster();
+    }
+    const _origRenderForRemote = render;
+    render = function () { _origRenderForRemote(); if (hostConns.length) broadcastRoster(); };
+    function remoteSend(obj) { if (remoteConn?.open) remoteConn.send(obj); }
+function onRemoteClassChange(cls) {
+  remoteSend({ type: "SET_CLASS", cls });
+  if (db && db[cls]) {
+    const d = db[cls];
+    remoteRoster = {
+      type: "ROSTER",
+      cls,
+      total: d.total || 40,
+      names: (d.names || []).slice(0, d.total || 40),
+      counts: d.counts || {}
+    };
+    renderRemoteRoster();
+  }
+}
+
+    function remoteSetMode(step) { remoteStep = step; }
+    function renderRemoteRoster() {
+      const grid = document.getElementById("rmStudentsGrid"); if (!grid) return; grid.innerHTML = "";
+      for (let i = 1; i <= (remoteRoster.total || 40); i++) {
+        const btn = document.createElement("button"); btn.type = "button"; btn.className = "rm-stu";
+        btn.innerHTML = `<span>${i}. ${formatShortName(remoteRoster.names?.[i - 1] || "", i)}</span><small>${remoteRoster.counts?.[i] || 0} نقطة</small>`;
+        btn.onclick = () => remoteSend({ type: "SCORE_ADD", idx: i, delta: remoteStep });
+        grid.appendChild(btn);
+      }
+    }
+    function connectRemotePeer() {
+      const room = (document.getElementById("rmRoomInput").value || "").trim(); if (!room || typeof Peer === "undefined") return;
+      if (remotePeer) { try { remotePeer.destroy(); } catch (e) {} }
+      remotePeer = new Peer();
+      const st = document.getElementById("rmConnStatus");
+      if (st) st.textContent = "جاري الاتصال...";
+      remotePeer.on("open", () => {
+        remoteConn = remotePeer.connect(room, { reliable: true });
+        remoteConn.on("open", () => { if (st) st.textContent = "متصل بالغرفة " + room; });
+        remoteConn.on("close", () => { if (st) st.textContent = "انقطع الاتصال"; });
+        remoteConn.on("data", (msg) => {
+          if (msg?.type === "ROSTER") {
+            remoteRoster = msg;
+            const sel = document.getElementById("rmClassSelect");
+            if (sel && msg.cls) sel.value = msg.cls;
+            renderRemoteRoster();
+          }
+        });
+      });
+      remotePeer.on("error", () => { if (st) st.textContent = "تعذّر الاتصال"; });
+    }
+    (function checkRemoteQuery() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("remote") === "1") { document.body.classList.add("remote-mode"); const room = params.get("room") || ""; document.getElementById("rmRoomInput").value = room; renderRemoteRoster(); if (room) setTimeout(connectRemotePeer, 400); }
+    })();
+  </script>
+
+  <div id="puzzleFloat" dir="rtl">
+    <div id="puzzleDragHandle" class="pz-head">
+      <span>🧩 الصورة المقطعة (15 مربعًا)</span>
+      <div class="pz-head-btns">
+        <button type="button" class="pz-icon-btn" onclick="togglePuzzleMinimize()">—</button>
+        <button type="button" class="pz-icon-btn close" onclick="closePuzzleFloat()">✕</button>
+      </div>
+    </div>
+    <div class="pz-body">
+      <div class="pz-controls-row">
+        <button type="button" class="pz-btn" onclick="pickBlindPuzzleStudent()">🎲 اختيار سري</button>
+        <button type="button" class="pz-btn sec" onclick="openPhotosModal()">🗂 صور الفصل</button>
+        <button type="button" class="pz-btn amber" onclick="revealNextPuzzleTile()">🔓 فتح مربع</button>
+        <button type="button" class="pz-btn sec" onclick="resetPuzzleTiles()">🔄 تغطية</button>
+      </div>
+      <div class="pz-board-wrap">
+        <img id="puzzleImg" class="pz-img" alt="الصورة المقطعة" style="display:none;" />
+        <div id="puzzlePlaceholder" class="pz-placeholder">احفظ صور الطلاب من «🗂 صور الفصل» ثم اضغط «🎲 اختيار سري».</div>
+        <div id="puzzleTiles" class="pz-tiles"></div>
+      </div>
+      <div class="pz-award-row">
+        <select id="puzzleStudentSelect"></select>
+        <button type="button" class="pz-btn green" onclick="awardPuzzleWinner()">🏆 +20 نقطة</button>
+      </div>
+      <div id="puzzleStatus" class="pz-status">المربعات المغلقة: 15 / 15</div>
+    </div>
+  </div>
+
+  <div id="photosModal" class="modal-backdrop" onclick="if(event.target===this)closePhotosModal()">
+    <div class="modal-card" style="width:min(680px,100%);">
+      <h3 id="photosModalTitle">صور طلاب الفصل</h3>
+      <div id="puzzleRosterGrid" class="pz-roster-grid"></div>
+      <div class="modal-actions"><button class="sb-btn sec" type="button" onclick="closePhotosModal()">إغلاق</button></div>
+    </div>
+  </div>
+
+  <div id="certModal" class="modal-backdrop" onclick="if(event.target===this)closeCertificateModal()">
+    <div class="modal-card" style="width:min(760px,100%);">
+      <h3>🏅 بطاقة شكر فورية — نجم الأسبوع</h3>
+      <div class="cert-controls">
+        <input id="certStudentInput" type="text" oninput="drawCertificateCanvas()" />
+        <input id="certTeacherInput" type="text" value="أ/ أحمد القطان" oninput="drawCertificateCanvas()" />
+      </div>
+      <div class="cert-preview-wrap"><canvas id="certCanvas" width="1200" height="820"></canvas></div>
+      <div class="modal-actions">
+        <button class="sb-btn sec" type="button" onclick="closeCertificateModal()">إغلاق</button>
+        <button class="sb-btn green" type="button" onclick="downloadCertificatePng()">⬇ تحميل الشهادة (PNG)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="remotePad" dir="rtl">
+    <div class="rm-card">
+      <h3 class="rm-title">📱 ريموت Classy للموبايل</h3>
+      <div class="rm-row">
+        <input id="rmRoomInput" type="tel" inputmode="numeric" placeholder="رمز الغرفة" style="flex:1;padding:8px;border-radius:8px;border:1px solid #64748b;background:#0f172a;color:#fff;" />
+        <button type="button" class="rm-btn green" onclick="connectRemotePeer()">اتصال</button>
+      </div>
+      <div id="rmConnStatus" class="rm-status">غير متصل</div>
+      <div class="rm-row">
+        <select id="rmClassSelect" onchange="onRemoteClassChange(this.value)" style="flex:1;padding:8px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #64748b;">
+
+          <option value="10Z">10Z</option><option value="10L">10L</option><option value="10A">10A</option>
+          <option value="10S">10S</option><option value="10E">10E</option><option value="10I">10I</option><option value="10N">10N</option>
+        </select>
+        <button type="button" id="rmMode50" class="rm-btn green" onclick="remoteSetMode(50)">✔ +50</button>
+        <button type="button" id="rmMode20" class="rm-btn amber" onclick="remoteSetMode(20)">✋ +20</button>
+        <button type="button" id="rmModeNeg" class="rm-btn rose" onclick="remoteSetMode(-10)">-10</button>
+      </div>
+    </div>
+
+    <div class="rm-card">
+      <h3 class="rm-title">🎛 أدوات الحصة والشريط العلوي</h3>
+      <div class="rm-row">
+        <button type="button" class="rm-btn" onclick="remoteSend({ type: 'STAGE_PDF' })">📄 عرض PDF</button>
+        <button type="button" class="rm-btn green" onclick="remoteSend({ type: 'STAGE_GAME' })">🚌 لعبة الباص</button>
+        <button type="button" class="rm-btn purple" onclick="remoteSend({ type: 'STAGE_MYSTERY' })">🕵️ الطالب الخفي</button>
+        <button type="button" class="rm-btn rose" onclick="remoteSend({ type: 'STAGE_SURPRISE' })">⚡ السؤال الخاطف</button>
+      </div>
+      <div class="rm-row">
+        <button type="button" class="rm-btn purple" onclick="remoteSend({ type: 'PUZZLE_TOGGLE' })">🧩 الصورة المقطعة</button>
+        <button type="button" class="rm-btn sec" onclick="remoteSend({ type: 'PUZZLE_BLIND' })">🎲 اختيار سري</button>
+        <button type="button" class="rm-btn amber" onclick="remoteSend({ type: 'PUZZLE_REVEAL' })">🔓 فتح مربع</button>
+        <button type="button" class="rm-btn sec" onclick="remoteSend({ type: 'SIDEBAR_TOGGLE' })">☰ الشريط</button>
+      </div>
+      <div class="rm-row">
+        <button type="button" class="rm-btn amber" onclick="remoteSend({ type: 'KING_DECLARE' })">👑 ملك الأسبوع</button>
+        <button type="button" class="rm-btn green" onclick="remoteSend({ type: 'CERT_OPEN' })">🏅 شهادة تقدير</button>
+      </div>
+    </div>
+
+    <div class="rm-card">
+      <h3 class="rm-title">🚌 تحكم لعبة الباص</h3>
+      <div class="rm-row">
+        <button type="button" class="rm-btn" onclick="remoteSend({ type: 'BUS_PUSH', dir: -1 })">◀ الأولاد</button>
+        <button type="button" class="rm-btn rose" onclick="remoteSend({ type: 'BUS_PUSH', dir: 1 })">البنات ▶</button>
+        <button type="button" class="rm-btn amber" onclick="remoteSend({ type: 'BUS_SPEED' })">⚡ السرعة</button>
+      </div>
+      <div class="rm-row">
+        <button type="button" class="rm-btn green" onclick="remoteSend({ type: 'BUS_REVEAL' })">✔ الإجابة</button>
+        <button type="button" class="rm-btn sec" onclick="remoteSend({ type: 'BUS_NEXT' })">⏭ التالي</button>
+        <button type="button" class="rm-btn sec" onclick="remoteSend({ type: 'BUS_RESET' })">↺ إعادة</button>
+      </div>
+    </div>
+
+    <div class="rm-card">
+      <h3 class="rm-title">⚽ تحكم ضربات الجزاء (سري)</h3>
+      <div class="rm-row">
+        <button type="button" class="rm-btn purple" onclick="remoteSend({ type: 'PENALTY_OPEN' })">فتح النافذة</button>
+        <button type="button" class="rm-btn" onclick="remoteSend({ type: 'PENALTY_WHISTLE' })">🔔 صافرة</button>
+        <button type="button" class="rm-btn sec" onclick="remoteSend({ type: 'PENALTY_CLOSE' })">✕ إغلاق</button>
+      </div>
+      <div class="rm-row">
+        <button type="button" class="rm-btn green" onclick="remoteSend({ type: 'PENALTY_GOAL' })">⚽ جول (صح)</button>
+        <button type="button" class="rm-btn rose" onclick="remoteSend({ type: 'PENALTY_MISS' })">❌ خطأ عشوائي</button>
+        <button type="button" class="rm-btn amber" onclick="remoteSend({ type: 'PENALTY_TEAM' })">🔁 تبديل الفريق</button>
+      </div>
+      <div class="rm-row">
+        <button type="button" class="rm-btn green" onclick="remoteSend({ type: 'PENALTY_TEAM_A' })">فريق أ</button>
+        <button type="button" class="rm-btn" onclick="remoteSend({ type: 'PENALTY_TEAM_B' })">فريق ب</button>
+        <button type="button" class="rm-btn sec" onclick="remoteSend({ type: 'PENALTY_RESET_SCORES' })">↺ تصفير</button>
+        <button type="button" class="rm-btn sec" onclick="remoteSend({ type: 'PENALTY_MUTE' })">🔊/🔇</button>
+        <button type="button" class="rm-btn sec" onclick="remoteSend({ type: 'PENALTY_TOGGLE_CONTROLS' })">⚙</button>
+      </div>
+      <div class="rm-row">
+        <select onchange="remoteSend({ type: 'PENALTY_PLAYER', value: this.value })" style="flex:1;padding:8px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #64748b;">
+          <option value="khatib">الخطيب (10)</option>
+          <option value="aboutrika">أبو تريكة (22)</option>
+          <option value="yamal">لامين يامال (19)</option>
+          <option value="mbappe">إمبابي (9)</option>
+        </select>
+        <select onchange="remoteSend({ type: 'PENALTY_KEEPER', value: this.value })" style="flex:1;padding:8px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #64748b;">
+          <option value="shobeir">مصطفى شوبير</option>
+          <option value="martinez">إيميليانو مارتينيز</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="rm-card"><div id="rmStudentsGrid" class="rm-grid"></div></div>
+  </div>
+
+  <div id="remoteModal" class="modal-backdrop" onclick="if(event.target===this)closeRemoteModal()">
+    <div class="modal-card">
+      <h3>📱 ريموت الموبايل (PeerJS)</h3>
+      <div class="qr-box-wrap"><div id="remoteQrCode"></div><div class="qr-caption">امسح بكاميرا الموبايل</div></div>
+      <input id="hostRoomCode" type="text" readonly style="padding:8px;border-radius:8px;border:1px solid #94a3b8;font-weight:bold;" />
+      <textarea id="remoteLinkBox" readonly style="min-height:72px;font-size:12px;"></textarea>
+      <div id="hostPeerStatus" class="modal-hint" style="color:#0f766e;font-weight:bold;">جاري تجهيز الغرفة...</div>
+      <div class="modal-actions">
+        <button type="button" class="sb-btn" onclick="copyRemoteLink()">نسخ الرابط</button>
+        <button type="button" class="sb-btn warn" onclick="disconnectHostPeer()">قطع الاتصال</button>
+        <button type="button" class="sb-btn sec" onclick="closeRemoteModal()">إغلاق</button>
+      </div>
+    </div>
+  </div>
+<div id="penaltyModal" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,.88); z-index:10050; align-items:center; justify-content:center; padding:12px; font-family:system-ui,-apple-system,sans-serif;">
+  <div style="background:#0f172a; color:#f8fafc; border:1px solid #1e293b; border-radius:16px; width:min(860px,100%); padding:12px; box-shadow:0 24px 60px rgba(0,0,0,.65); user-select:none;">
+
+    <!-- الشريط العلوي النظيف للطلاب: العدّاد فقط + أيقونات خافتة جدًا -->
+    <div style="display:flex; gap:8px; align-items:center; justify-content:space-between; margin-bottom:8px;">
+      <div style="display:flex; gap:8px; align-items:center; background:#020617; padding:5px 12px; border-radius:999px; border:1px solid #1e293b;">
+        <span id="teamABadge" style="padding:3px 10px; border-radius:999px; font-weight:800; font-size:14px; background:#16a34a; color:#fff; transition:.2s;">
+          فريق أ: <span id="scoreA">0</span>
+        </span>
+        <span style="opacity:.5; font-weight:700;">—</span>
+        <span id="teamBBadge" style="padding:3px 10px; border-radius:999px; font-weight:800; font-size:14px; background:#1e293b; color:#cbd5e1; transition:.2s;">
+          فريق ب: <span id="scoreB">0</span>
+        </span>
+      </div>
+
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" id="penaltyGearBtn" onclick="togglePenaltyControls()" title="تحكم المعلم" style="background:transparent; color:#94a3b8; border:0; padding:4px 7px; border-radius:8px; font-size:15px; opacity:.3; cursor:pointer;">⚙</button>
+        <button type="button" id="penaltyMuteBtn" onclick="togglePenaltyMute()" title="كتم/تشغيل الصوت" style="background:#1e293b; color:#e2e8f0; border:0; padding:5px 9px; border-radius:8px; font-size:14px; opacity:.75; cursor:pointer;">🔊</button>
+        <button type="button" onclick="togglePenaltyModal(false)" title="إغلاق" style="background:#1e293b; color:#e2e8f0; border:0; padding:5px 10px; border-radius:8px; font-size:14px; opacity:.75; cursor:pointer;">✕</button>
+      </div>
+    </div>
+
+    <!-- ساحة اللعب (ضغط مطول 0.7 ثانية أو دبل كليك يظهر/يخفي أزرار الطوارئ) -->
+    <canvas id="penaltyCanvas" width="780" height="390" style="width:100%; border-radius:12px; background:linear-gradient(180deg,#0f3d2e 0%,#14532d 55%,#166534 100%); display:block; border:1px solid #1f6f43; touch-action:manipulation;"></canvas>
+
+    <!-- شريط الحالة -->
+    <div id="penaltyStatus" style="margin-top:8px; text-align:center; font-weight:800; font-size:16px; min-height:24px; color:#f8fafc;">
+      جاهز للتنفيذ
+    </div>
+
+    <!-- لوحة تحكم المعلم الاحتياطية (مخفية افتراضيًا عن الطلاب) -->
+    <div id="penaltyControlsWrap" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed #334155;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:8px;">
+        <select id="penaltyPlayer" onchange="penaltyRedraw()" style="padding:7px 10px; border-radius:8px; background:#1e293b; color:#fff; border:1px solid #334155;">
+          <option value="khatib">الخطيب (10)</option>
+          <option value="aboutrika">محمد أبو تريكة (22)</option>
+          <option value="yamal">لامين يامال (19)</option>
+          <option value="mbappe">إمبابي (9)</option>
+        </select>
+
+        <select id="penaltyKeeper" onchange="penaltyRedraw()" style="padding:7px 10px; border-radius:8px; background:#1e293b; color:#fff; border:1px solid #334155;">
+          <option value="shobeir">الحارس: مصطفى شوبير</option>
+          <option value="martinez">الحارس: إيميليانو مارتينيز</option>
+        </select>
+
+        <button type="button" onclick="resetPenaltyScores()" style="background:#334155; color:#fff; border:0; padding:7px 10px; border-radius:8px; cursor:pointer;">↺ تصفير العداد</button>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(115px,1fr)); gap:8px;">
+        <button type="button" onclick="penaltyWhistleAndReset()" style="background:#0284c7; color:#fff; border:0; padding:9px; border-radius:9px; font-weight:700; cursor:pointer;">🔔 صافرة</button>
+        <button type="button" onclick="triggerPenalty('goal')" style="background:#16a34a; color:#fff; border:0; padding:9px; border-radius:9px; font-weight:700; cursor:pointer;">⚽ جول</button>
+        <button type="button" onclick="triggerRandomMiss()" style="background:#dc2626; color:#fff; border:0; padding:9px; border-radius:9px; font-weight:700; cursor:pointer;">❌ خطأ عشوائي</button>
+        <button type="button" onclick="toggleActiveTeam()" style="background:#475569; color:#fff; border:0; padding:9px; border-radius:9px; font-weight:700; cursor:pointer;">🔁 تبديل الفريق</button>
+      </div>
+
+      <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-top:8px;">
+        <button type="button" onclick="triggerPenalty('save')" style="background:#b45309; color:#fff; border:0; padding:5px 10px; border-radius:7px; font-size:12px; cursor:pointer;">🧤 صدّ</button>
+        <button type="button" onclick="triggerPenalty('post')" style="background:#991b1b; color:#fff; border:0; padding:5px 10px; border-radius:7px; font-size:12px; cursor:pointer;">🪵 عارضة</button>
+        <button type="button" onclick="triggerPenalty('miss')" style="background:#334155; color:#fff; border:0; padding:5px 10px; border-radius:7px; font-size:12px; cursor:pointer;">↗️ برّة</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const BALL_START = { x: 390, y: 318 };
+  const RUNUP_SEC = 0.44;
+  const FLIGHT_SEC = 0.56;
+  const END_SEC = 2.05;
+
+  let muted = false;
+  let audioCtx = null;
+  let animId = null;
+  let crowdTimer = null;
+  let lastFrameTime = 0;
+  let activeTeam = "A";
+  let scores = { A: 0, B: 0 };
+  let confetti = [];
+  let controlsVisible = false;
+
+  const PLAYERS = {
+    khatib:    { name: "الخطيب",         jersey: "#dc2626", trim: "#ffffff", hair: "#1e293b", style: "classic", beard: false, headband: false, number: "10" },
+    aboutrika: { name: "محمد أبو تريكة", jersey: "#b91c1c", trim: "#fef08a", hair: "#18181b", style: "short",   beard: true,  headband: false, number: "22" },
+    yamal:     { name: "لامين يامال",    jersey: "#1d4ed8", trim: "#991b1b", hair: "#0f172a", style: "curly",   beard: false, headband: true,  number: "19" },
+    mbappe:    { name: "إمبابي",         jersey: "#2563eb", trim: "#f8fafc", hair: "#1e293b", style: "buzz",    beard: false, headband: false, number: "9"  }
+  };
+
+  const KEEPERS = {
+    shobeir:  { name: "مصطفى شوبير",       jersey: "#f59e0b", glove: "#22c55e", cap: false },
+    martinez: { name: "إيميليانو مارتينيز", jersey: "#84cc16", glove: "#f97316", cap: true  }
+  };
+
+  const modal = document.getElementById("penaltyModal");
+  const controlsWrap = document.getElementById("penaltyControlsWrap");
+  const canvas = document.getElementById("penaltyCanvas");
+  const ctx = canvas.getContext("2d");
+
+  let state = createIdleState();
+
+  function createIdleState() {
+    return {
+      phase: "idle", // idle | runup | flight | done
+      outcome: "idle",
+      elapsed: 0,
+      kicked: false,
+      resolved: false,
+      side: 1,
+      targetX: 390,
+      targetY: 118,
+      reboundX: 390,
+      reboundY: 190,
+      keeperTarget: 390,
+      keeperDiveTarget: 0,
+      ball: { x: BALL_START.x, y: BALL_START.y },
+      keeperX: 390,
+      keeperDive: 0,
+      playerX: 350,
+      playerY: 344,
+      kickLeg: 0,
+      postShake: 0,
+      netShake: 0
+    };
+  }
+
+  function cancelTimers() {
+    if (animId) { cancelAnimationFrame(animId); animId = null; }
+    if (crowdTimer) { clearTimeout(crowdTimer); crowdTimer = null; }
+  }
+
+  function roundRectPath(x, y, w, h, r) {
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(x, y, w, h, r);
+    } else {
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+  }
+
+  function ensureAudio() {
+    if (muted) return null;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function playWhistle() {
+    const a = ensureAudio(); if (!a) return;
+    const now = a.currentTime;
+    const osc = a.createOscillator(), gain = a.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(2800, now);
+    osc.frequency.exponentialRampToValueAtTime(2420, now + 0.25);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.18, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    osc.connect(gain).connect(a.destination);
+    osc.start(now); osc.stop(now + 0.3);
+  }
+
+  function playKick() {
+    const a = ensureAudio(); if (!a) return;
+    const now = a.currentTime;
+    const osc = a.createOscillator(), gain = a.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(160, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.11);
+    gain.gain.setValueAtTime(0.28, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(gain).connect(a.destination);
+    osc.start(now); osc.stop(now + 0.13);
+  }
+
+  function playPostHit() {
+    const a = ensureAudio(); if (!a) return;
+    const now = a.currentTime;
+    [540, 820, 1240].forEach((freq, i) => {
+      const osc = a.createOscillator(), gain = a.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.16 / (i + 1), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.connect(gain).connect(a.destination);
+      osc.start(now); osc.stop(now + 0.28);
+    });
+  }
+
+  function playCrowd(isGoal) {
+    const a = ensureAudio(); if (!a) return;
+    const duration = isGoal ? 1.55 : 0.95;
+    const buf = a.createBuffer(1, Math.floor(a.sampleRate * duration), a.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (a.sampleRate * (isGoal ? 0.78 : 0.44)));
+    }
+    const src = a.createBufferSource();
+    src.buffer = buf;
+    const filter = a.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = isGoal ? 980 : 410;
+    const gain = a.createGain();
+    gain.gain.value = isGoal ? 0.25 : 0.15;
+    src.connect(filter).connect(gain).connect(a.destination);
+    src.start();
+  }
+
+  function spawnConfetti() {
+    const colors = ["#facc15", "#22c55e", "#38bdf8", "#f43f5e", "#ffffff"];
+    confetti = Array.from({ length: 42 }, () => ({
+      x: 240 + Math.random() * 300,
+      y: 70 + Math.random() * 90,
+      vx: (Math.random() - 0.5) * 210,
+      vy: -80 - Math.random() * 140,
+      size: 4 + Math.random() * 5,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      life: 1
+    }));
+  }
+
+  function drawGoal(shakeX, netWave) {
+    const gx = 230 + shakeX, gy = 54, gw = 320, gh = 132;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.lineWidth = 1;
+    for (let x = gx + 16; x < gx + gw; x += 18) {
+      ctx.beginPath();
+      ctx.moveTo(x, gy);
+      ctx.lineTo(x + netWave, gy + gh);
+      ctx.stroke();
+    }
+    for (let y = gy + 18; y < gy + gh; y += 18) {
+      ctx.beginPath();
+      ctx.moveTo(gx, y);
+      ctx.lineTo(gx + gw, y + netWave * 0.4);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 7;
+    ctx.strokeRect(gx, gy, gw, gh);
+    ctx.restore();
+  }
+
+  function drawKeeper(keeperKey, x, dive) {
+    const k = KEEPERS[keeperKey] || KEEPERS.shobeir;
+    ctx.save();
+    ctx.translate(x, 152);
+    ctx.rotate(dive);
+    ctx.fillStyle = k.jersey;
+    roundRectPath(-17, -14, 34, 42, 10);
+    ctx.fill();
+    ctx.fillStyle = "#f1c27d";
+    ctx.beginPath();
+    ctx.arc(0, -28, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = k.cap ? "#166534" : "#1e293b";
+    ctx.beginPath();
+    ctx.arc(0, -33, 15, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(-6, -29, 3, 4);
+    ctx.fillRect(3, -29, 3, 4);
+    ctx.fillStyle = k.glove;
+    ctx.beginPath();
+    ctx.arc(-28, -4, 9, 0, Math.PI * 2);
+    ctx.arc(28, -4, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCaricaturePlayer(playerKey, x, y, kickLeg) {
+    const p = PLAYERS[playerKey] || PLAYERS.khatib;
+    ctx.save();
+    ctx.translate(x, y);
+
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 8;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-9, 16);
+    ctx.lineTo(-12, 40);
+    ctx.moveTo(9, 16);
+    ctx.lineTo(14 + kickLeg * 22, 39 - kickLeg * 14);
+    ctx.stroke();
+
+    ctx.fillStyle = p.jersey;
+    roundRectPath(-20, -14, 40, 34, 11);
+    ctx.fill();
+    ctx.strokeStyle = p.trim;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 13px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText(p.number, 0, 8);
+
+    ctx.fillStyle = "#e8b489";
+    ctx.beginPath();
+    ctx.arc(0, -33, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (p.beard) {
+      ctx.strokeStyle = "#27272a";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, -28, 16, 0.25, Math.PI - 0.25);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = p.hair;
+    if (p.style === "classic") {
+      ctx.beginPath();
+      ctx.arc(0, -39, 20, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.fill();
+    } else if (p.style === "short") {
+      ctx.beginPath();
+      ctx.arc(0, -41, 18, Math.PI, 0);
+      ctx.fill();
+    } else if (p.style === "curly") {
+      for (let a = -5; a <= 5; a++) {
+        ctx.beginPath();
+        ctx.arc(a * 4, -47 - Math.abs(a) * 0.4, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (p.style === "buzz") {
+      roundRectPath(-17, -51, 34, 12, 6);
+      ctx.fill();
+    }
+
+    if (p.headband) {
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-18, -42, 36, 5);
+    }
+
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(-8, -34, 4, 5);
+    ctx.fillRect(4, -34, 4, 5);
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, -26, 6.5, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawBall(x, y, scale) {
+    const r = 11 * scale;
+    ctx.save();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawConfetti() {
+    confetti.forEach((c) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, c.life);
+      ctx.fillStyle = c.color;
+      ctx.fillRect(c.x, c.y, c.size, c.size);
+      ctx.restore();
+    });
+  }
+
+  function drawScene() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // أرضية منطقة الجزاء ونقطة الجزاء
+    ctx.strokeStyle = "rgba(255,255,255,0.34)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(140, 186, 500, 182);
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.beginPath();
+    ctx.arc(BALL_START.x, BALL_START.y + 4, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    const postShake = state.postShake > 0 ? Math.sin(state.postShake * 45) * state.postShake * 9 : 0;
+    const netWave = state.netShake > 0 ? Math.sin(state.netShake * 32) * state.netShake * 10 : 0;
+
+    drawGoal(postShake, netWave);
+    drawKeeper(document.getElementById("penaltyKeeper").value, state.keeperX, state.keeperDive);
+
+    const ballScale = state.phase === "flight" || state.phase === "done" ? Math.max(0.66, 1 - Math.max(0, state.elapsed - RUNUP_SEC) * 0.38) : 1;
+    drawBall(state.ball.x, state.ball.y, ballScale);
+    drawCaricaturePlayer(document.getElementById("penaltyPlayer").value, state.playerX, state.playerY, state.kickLeg);
+    drawConfetti();
+  }
+
+  function resolveOutcome() {
+    state.resolved = true;
+    const pName = (PLAYERS[document.getElementById("penaltyPlayer").value] || PLAYERS.khatib).name;
+    const kName = (KEEPERS[document.getElementById("penaltyKeeper").value] || KEEPERS.shobeir).name;
+    const teamLabel = activeTeam === "A" ? "الفريق أ" : "الفريق ب";
+    const status = document.getElementById("penaltyStatus");
+
+    if (state.outcome === "goal") {
+      scores[activeTeam] += 1;
+      updateTeamBadges();
+      state.netShake = 1;
+      spawnConfetti();
+      status.textContent = `⚽ جوووول! ${pName} يسجل لـ ${teamLabel}`;
+      playCrowd(true);
+    } else if (state.outcome === "save") {
+      status.textContent = `🧤 ${kName} يتألق ويصدّها! ضاعت على ${teamLabel}`;
+      playCrowd(false);
+    } else if (state.outcome === "post") {
+      state.postShake = 1;
+      status.textContent = `🪵 يا خبر... في العارضة! ضاعت على ${teamLabel}`;
+      playPostHit();
+      crowdTimer = setTimeout(() => playCrowd(false), 180);
+    } else {
+      status.textContent = `↗️ خارج المرمى! ضاعت على ${teamLabel}`;
+      playCrowd(false);
+    }
+  }
+
+  function tick(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+    lastFrameTime = now;
+
+    state.elapsed += dt;
+    state.postShake = Math.max(0, state.postShake - dt * 2.2);
+    state.netShake = Math.max(0, state.netShake - dt * 1.9);
+
+    confetti.forEach((c) => {
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.vy += 280 * dt;
+      c.life -= dt * 0.85;
+    });
+    confetti = confetti.filter((c) => c.life > 0);
+
+    if (state.elapsed <= RUNUP_SEC) {
+      // مرحلة الاقتراب والترقب قبل التسديد
+      const p = state.elapsed / RUNUP_SEC;
+      state.phase = "runup";
+      state.playerX = 350 + p * 20;
+      state.playerY = 344 - p * 12;
+      state.kickLeg = -Math.sin(p * Math.PI) * 0.55;
+    } else if (state.elapsed <= RUNUP_SEC + FLIGHT_SEC) {
+      // مرحلة الطيران وقفزة الحارس
+      if (!state.kicked) {
+        state.kicked = true;
+        playKick();
+      }
+      state.phase = "flight";
+      const f = (state.elapsed - RUNUP_SEC) / FLIGHT_SEC;
+      const ease = 1 - Math.pow(1 - f, 2.1);
+
+      state.kickLeg = Math.max(0, 1 - f * 1.6);
+      state.ball.x = BALL_START.x + (state.targetX - BALL_START.x) * ease;
+      state.ball.y = BALL_START.y + (state.targetY - BALL_START.y) * ease - Math.sin(f * Math.PI) * 42;
+      state.keeperX = 390 + (state.keeperTarget - 390) * ease;
+      state.keeperDive = state.keeperDiveTarget * ease;
+    } else {
+      // لحظة الحسم والارتداد/الاحتفال
+      if (!state.resolved) resolveOutcome();
+      state.phase = "done";
+      const after = Math.min(1, (state.elapsed - (RUNUP_SEC + FLIGHT_SEC)) / 0.55);
+
+      if (state.outcome === "save" || state.outcome === "post") {
+        state.ball.x = state.targetX + (state.reboundX - state.targetX) * after;
+        state.ball.y = state.targetY + (state.reboundY - state.targetY) * after;
+      } else if (state.outcome === "goal") {
+        const hop = Math.sin((state.elapsed - (RUNUP_SEC + FLIGHT_SEC)) * 10);
+        state.playerY = 332 - Math.abs(hop) * 14;
+      }
+    }
+
+    drawScene();
+
+    if (state.elapsed < END_SEC || state.postShake > 0 || state.netShake > 0 || confetti.length > 0) {
+      animId = requestAnimationFrame(tick);
+    } else {
+      animId = null;
+    }
+  }
+
+  function updateTeamBadges() {
+    const a = document.getElementById("teamABadge");
+    const b = document.getElementById("teamBBadge");
+    a.style.background = activeTeam === "A" ? "#16a34a" : "#1e293b";
+    a.style.color = activeTeam === "A" ? "#ffffff" : "#cbd5e1";
+    b.style.background = activeTeam === "B" ? "#16a34a" : "#1e293b";
+    b.style.color = activeTeam === "B" ? "#ffffff" : "#cbd5e1";
+    document.getElementById("scoreA").textContent = scores.A;
+    document.getElementById("scoreB").textContent = scores.B;
+  }
+
+  function setControlsVisibility(visible) {
+    controlsVisible = Boolean(visible);
+    controlsWrap.style.display = controlsVisible ? "block" : "none";
+    document.getElementById("penaltyGearBtn").style.opacity = controlsVisible ? "1" : "0.3";
+  }
+
+  window.togglePenaltyControls = () => setControlsVisibility(!controlsVisible);
+  window.setActiveTeam = (team) => { activeTeam = team === "B" ? "B" : "A"; updateTeamBadges(); };
+  window.toggleActiveTeam = () => {
+    activeTeam = activeTeam === "A" ? "B" : "A";
+    updateTeamBadges();
+    const teamLabel = activeTeam === "A" ? "الفريق أ" : "الفريق ب";
+    if (state.phase === "idle" || state.phase === "done") {
+      document.getElementById("penaltyStatus").textContent = `🔁 الدور الآن على ${teamLabel}`;
+    }
+  };
+  window.resetPenaltyScores = () => { scores = { A: 0, B: 0 }; updateTeamBadges(); };
+  window.penaltyRedraw = () => drawScene();
+
+  window.togglePenaltyModal = (show) => {
+    if (show) {
+      modal.style.display = "flex";
+      setControlsVisibility(false); // مخفية افتراضيًا دائمًا عند كل فتح
+      window.penaltyWhistleAndReset();
+    } else {
+      cancelTimers();
+      confetti = [];
+      modal.style.display = "none";
+    }
+  };
+
+  window.penaltyWhistleAndReset = () => {
+    cancelTimers();
+    confetti = [];
+    state = createIdleState();
+    const pName = (PLAYERS[document.getElementById("penaltyPlayer").value] || PLAYERS.khatib).name;
+    const kName = (KEEPERS[document.getElementById("penaltyKeeper").value] || KEEPERS.shobeir).name;
+    const teamLabel = activeTeam === "A" ? "الفريق أ" : "الفريق ب";
+    document.getElementById("penaltyStatus").textContent = `🔔 صافرة الحكم — ${pName} في مواجهة ${kName} (${teamLabel})`;
+    playWhistle();
+    drawScene();
+  };
+
+  window.triggerRandomMiss = () => {
+    const pool = ["save", "post", "miss"];
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    window.triggerPenalty(pick);
+  };
+
+  window.triggerPenalty = (outcome) => {
+    if (state.phase === "runup" || state.phase === "flight") return;
+    if (modal.style.display !== "flex") {
+      modal.style.display = "flex";
+      setControlsVisibility(false);
+    }
+
+    cancelTimers();
+    confetti = [];
+    state = createIdleState();
+    state.outcome = outcome;
+    state.phase = "runup";
+    state.side = Math.random() < 0.5 ? -1 : 1;
+
+    if (outcome === "goal") {
+      state.targetX = 390 + state.side * 116;
+      state.targetY = Math.random() < 0.5 ? 92 : 136;
+      state.keeperTarget = 390 - state.side * 105;
+      state.keeperDiveTarget = -state.side * 0.56;
+    } else if (outcome === "save") {
+      state.targetX = 390 + state.side * 96;
+      state.targetY = 140;
+      state.reboundX = 390 + state.side * 165;
+      state.reboundY = 198;
+      state.keeperTarget = 390 + state.side * 92;
+      state.keeperDiveTarget = state.side * 0.62;
+    } else if (outcome === "post") {
+      state.targetX = 390 + state.side * 158;
+      state.targetY = 58;
+      state.reboundX = 390 + state.side * 225;
+      state.reboundY = 195;
+      state.keeperTarget = 390 - state.side * 90;
+      state.keeperDiveTarget = -state.side * 0.4;
+    } else {
+      state.targetX = 390 + state.side * 265;
+      state.targetY = 38;
+      state.keeperTarget = 390 + state.side * 68;
+      state.keeperDiveTarget = state.side * 0.42;
+    }
+
+    const pName = (PLAYERS[document.getElementById("penaltyPlayer").value] || PLAYERS.khatib).name;
+    document.getElementById("penaltyStatus").textContent = `⏳ ${pName} يستعد للتسديد...`;
+    lastFrameTime = performance.now();
+    animId = requestAnimationFrame(tick);
+  };
+
+  window.togglePenaltyMute = () => {
+    muted = !muted;
+    document.getElementById("penaltyMuteBtn").textContent = muted ? "🔇" : "🔊";
+  };
+
+  // --- استقبال الأوامر السرية من الموبايل ---
+  window.handlePenaltyRemoteCommand = (raw) => {
+    let payload = raw;
+    if (typeof raw === "string") {
+      const trimmed = raw.trim();
+      if (trimmed.startsWith("{")) {
+        try { payload = JSON.parse(trimmed); } catch (_) { return false; }
+      } else {
+        payload = { type: trimmed };
+      }
+    }
+    if (!payload || typeof payload !== "object") return false;
+
+    const cmd = String(payload.type || payload.action || payload.cmd || "").trim().toUpperCase();
+    const val = payload.value;
+
+    switch (cmd) {
+      case "PENALTY_OPEN":
+        window.togglePenaltyModal(true); return true;
+      case "PENALTY_CLOSE":
+        window.togglePenaltyModal(false); return true;
+      case "PENALTY_WHISTLE":
+      case "PENALTY_RESET":
+        if (modal.style.display !== "flex") window.togglePenaltyModal(true);
+        else window.penaltyWhistleAndReset();
+        return true;
+      case "PENALTY_GOAL":
+        window.triggerPenalty("goal"); return true;
+      case "PENALTY_MISS":
+      case "PENALTY_WRONG":
+        window.triggerRandomMiss(); return true;
+      case "PENALTY_SAVE":
+        window.triggerPenalty("save"); return true;
+      case "PENALTY_POST":
+        window.triggerPenalty("post"); return true;
+      case "PENALTY_OUT":
+        window.triggerPenalty("miss"); return true;
+      case "PENALTY_TEAM":
+      case "PENALTY_SWITCH_TEAM":
+        window.toggleActiveTeam(); return true;
+      case "PENALTY_TEAM_A":
+        window.setActiveTeam("A"); return true;
+      case "PENALTY_TEAM_B":
+        window.setActiveTeam("B"); return true;
+      case "PENALTY_RESET_SCORES":
+        window.resetPenaltyScores(); return true;
+      case "PENALTY_MUTE":
+        window.togglePenaltyMute(); return true;
+      case "PENALTY_TOGGLE_CONTROLS":
+        window.togglePenaltyControls(); return true;
+      case "PENALTY_PLAYER":
+        if (val && PLAYERS[val]) { document.getElementById("penaltyPlayer").value = val; drawScene(); return true; }
+        return false;
+      case "PENALTY_KEEPER":
+        if (val && KEEPERS[val]) { document.getElementById("penaltyKeeper").value = val; drawScene(); return true; }
+        return false;
+      default:
+        return false;
+    }
+  };
+
+  // قنوات استقبال جاهزة تلقائيًا (BroadcastChannel + localStorage + postMessage)
+  try {
+    const ch = new BroadcastChannel("penalty_remote_ch");
+    ch.onmessage = (e) => window.handlePenaltyRemoteCommand(e.data);
+  } catch (_) {}
+
+  window.addEventListener("storage", (e) => {
+    if (e.key === "penalty_remote_cmd" && e.newValue) {
+      window.handlePenaltyRemoteCommand(e.newValue);
+    }
+  });
+
+  window.addEventListener("message", (e) => {
+    if (e.data && e.data.source === "penalty-remote") {
+      window.handlePenaltyRemoteCommand(e.data);
+    }
+  });
+
+  // ضغط مطول (0.7 ثانية) أو دبل كليك على الملعب لإظهار/إخفاء أزرار الطوارئ سرًا
+  let holdTimer = null;
+  const startHold = () => { holdTimer = setTimeout(() => window.togglePenaltyControls(), 700); };
+  const clearHold = () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } };
+  canvas.addEventListener("pointerdown", startHold);
+  canvas.addEventListener("pointerup", clearHold);
+  canvas.addEventListener("pointerleave", clearHold);
+  canvas.addEventListener("pointercancel", clearHold);
+  canvas.addEventListener("dblclick", () => window.togglePenaltyControls());
+
+  updateTeamBadges();
+})();
+</script>
+
+</body>
+</html>
